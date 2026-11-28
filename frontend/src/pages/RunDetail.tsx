@@ -339,7 +339,7 @@ export function RunDetailPage() {
       lyricsScale: options.campaign_lyrics_scale_percent ?? 100,
       lyricsRotation: options.campaign_lyrics_rotation_degrees ?? 0,
       lyricsText: options.campaign_lyrics ?? '',
-      hookText: options.campaign_hook_text ?? '',
+      hookText: options.campaign_hook_text ?? String(currentRun.campaign_plan?.generated_hook ?? ''),
       includeHook: Boolean(options.include_campaign_hook),
     })
     hydratedCampaignRunRef.current = runId
@@ -425,33 +425,6 @@ export function RunDetailPage() {
   const setIncludeHook = useCallback((next: boolean) => {
     setCampaignHistory((current) => ({ ...current, includeHook: next }))
   }, [setCampaignHistory])
-  useEffect(() => {
-    resetCampaignHistory({
-      edits: run.data?.campaign_edits ?? [],
-      overlays: run.data?.options.campaign_text_overlays ?? [],
-      phraseEdits: run.data?.options.campaign_lyric_phrase_edits ?? [],
-      wordEdits: [],
-      musicStartSeconds: run.data?.options.campaign_music_start_seconds ?? run.data?.campaign_quality_checks?.music_analysis?.selected_start_seconds ?? 0,
-      musicVolume: Math.round((run.data?.options.campaign_music_volume ?? 0.9) * 100),
-      sourceAudioVolume: Math.round((run.data?.options.campaign_source_audio_volume ?? 1) * 100),
-      musicDucking: Boolean(run.data?.options.campaign_music_ducking),
-      musicFadeIn: run.data?.options.campaign_music_fade_in_seconds ?? 0.4,
-      musicFadeOut: run.data?.options.campaign_music_fade_out_seconds ?? 0.8,
-      lyricsStyle: run.data?.options.campaign_lyrics_style ?? 'dynamic',
-      lyricsColor: run.data?.options.campaign_lyrics_color ?? '#FFFFFF',
-      lyricsHighlightColor: run.data?.options.campaign_lyrics_highlight_color ?? '#00D7FF',
-      lyricsWordsOnScreen: run.data?.options.campaign_lyrics_words_on_screen ?? 3,
-      lyricsBehindSubject: Boolean(run.data?.options.campaign_lyrics_behind_subject),
-      lyricsPositionX: run.data?.options.campaign_lyrics_position_x ?? 50,
-      lyricsPositionY: run.data?.options.campaign_lyrics_position_y ?? 84,
-      lyricsScale: run.data?.options.campaign_lyrics_scale_percent ?? 100,
-      lyricsRotation: run.data?.options.campaign_lyrics_rotation_degrees ?? 0,
-      lyricsText: run.data?.options.campaign_lyrics ?? '',
-      hookText: run.data?.options.campaign_hook_text ?? String(run.data?.campaign_plan?.generated_hook ?? ''),
-      includeHook: Boolean(run.data?.options.include_campaign_hook),
-    })
-  }, [runId, run.data?.campaign_edits, run.data?.options.campaign_music_volume, run.data?.options.campaign_source_audio_volume, run.data?.options.campaign_music_ducking, run.data?.options.campaign_music_start_seconds, run.data?.campaign_quality_checks?.music_analysis?.selected_start_seconds, run.data?.options.campaign_music_fade_in_seconds, run.data?.options.campaign_music_fade_out_seconds, run.data?.options.campaign_lyrics, run.data?.options.campaign_lyrics_style, run.data?.options.campaign_hook_text, run.data?.options.include_campaign_hook, run.data?.options.campaign_lyrics_color, run.data?.options.campaign_lyrics_highlight_color, run.data?.options.campaign_lyrics_words_on_screen, run.data?.options.campaign_lyrics_behind_subject, run.data?.options.campaign_lyrics_position_x, run.data?.options.campaign_lyrics_position_y, run.data?.options.campaign_lyrics_scale_percent, run.data?.options.campaign_lyrics_rotation_degrees, run.data?.options.campaign_lyric_phrase_edits, run.data?.options.campaign_lyric_words, run.data?.options.campaign_text_overlays, run.data?.campaign_plan?.generated_hook, resetCampaignHistory])
-
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['run', runId] })
     queryClient.invalidateQueries({ queryKey: ['runs'] })
