@@ -617,6 +617,8 @@ export function RunDetailPage() {
   const hasUnsavedCampaignChanges = Boolean(savedOptions?.campaign_mode)
     && JSON.stringify(campaignHistoryValue) !== JSON.stringify(savedCampaignState)
   const allowNavigationRef = useRef(false)
+  const navigationDialogRef = useRef<HTMLElement | null>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
   const navigationBlocker = useBlocker(({ currentLocation, nextLocation }) =>
     !allowNavigationRef.current
       && hasUnsavedCampaignChanges
@@ -624,6 +626,16 @@ export function RunDetailPage() {
         || currentLocation.search !== nextLocation.search
         || currentLocation.hash !== nextLocation.hash),
   )
+
+  useEffect(() => {
+    if (navigationBlocker.state !== 'blocked') return
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    navigationDialogRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus()
+    return () => {
+      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus()
+      previousFocusRef.current = null
+    }
+  }, [navigationBlocker.state])
 
   useEffect(() => {
     if (!hasUnsavedCampaignChanges) return
@@ -762,6 +774,26 @@ export function RunDetailPage() {
           if (event.target === event.currentTarget) navigationBlocker.reset()
         }}>
           <section
+            ref={navigationDialogRef}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                navigationBlocker.reset()
+                return
+              }
+              if (event.key !== 'Tab') return
+              const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
+              if (focusable.length === 0) return
+              const first = focusable[0]
+              const last = focusable[focusable.length - 1]
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault()
+                last.focus()
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault()
+                first.focus()
+              }
+            }}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="unsaved-navigation-title"
