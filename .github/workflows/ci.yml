@@ -79,9 +79,9 @@ jobs:
       - run: uv run python -c "import faster_whisper, importlib.util as u, platform, sys; intel = sys.platform == 'darwin' and platform.machine() == 'x86_64'; found = u.find_spec('mediapipe') is not None; print('mediapipe', found); assert found != intel"
       - run: uv run pytest -q
 
-  # Windows is the primary desktop target; validate it on demand and before releases.
+  # Windows is the primary desktop target; validate it on every PR and on demand before releases.
   windows:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
