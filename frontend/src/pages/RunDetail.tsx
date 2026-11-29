@@ -83,6 +83,13 @@ function CreativeConceptPlayer({
     setIsPlaying(false)
   }, [isActive])
 
+  // Keep the live concept preview in sync when the editor's mix sliders change.
+  // This also applies the selected music volume when a soundtrack is attached later.
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.volume = Math.max(0, Math.min(1, sourceAudioVolume / 100))
+    if (audioRef.current) audioRef.current.volume = Math.max(0, Math.min(1, musicVolume / 100))
+  }, [hasMusic, musicVolume, sourceAudioVolume])
+
   useEffect(() => () => {
     videoRef.current?.pause()
     audioRef.current?.pause()
