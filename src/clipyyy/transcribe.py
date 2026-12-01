@@ -75,7 +75,7 @@ def _run_whisper(
         # A wider beam improves word accuracy on CPU; disabling cross-window text
         # conditioning prevents one bad phrase from echoing through the rest of a talk.
         beam_size=5,
-        condition_on_previous_text=False,
+        condition_on_previous_text=music,
         temperature=0.0,
         no_speech_threshold=0.6,
         log_prob_threshold=-1.0,
