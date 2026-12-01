@@ -340,11 +340,11 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
         hashtags, caption = clean_hashtags(item.get("hashtags"), str(item.get("caption", "")))
         # Small local models can invent a story in the posting copy. Replace copy that
         # is not lexically supported by the selected speech with extractive text.
-        if _metadata_overlap(title, clip_transcript) < 0.20:
+        if _metadata_overlap(title, clip_transcript) < 0.35:
             title = _extractive_copy(clip_transcript, 90).title() or f"Clip {len(accepted) + 1}"
-        if _metadata_overlap(post_title, clip_transcript) < 0.20:
+        if _metadata_overlap(post_title, clip_transcript) < 0.35:
             post_title = title
-        if _metadata_overlap(caption, clip_transcript) < 0.18:
+        if _metadata_overlap(caption, clip_transcript) < 0.25:
             caption = _extractive_copy(clip_transcript, 197)
 
         accepted.append(
@@ -359,7 +359,7 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                     str(q).strip() for q in (item.get("broll_queries") or []) if str(q).strip()
                 ][:8],
                 "rationale": str(item.get("rationale", "")).strip(),
-                "score": round(_combined_virality_score(item) * (1.0 - min(0.35, _repetition_ratio(clip_transcript))), 2),
+                "score": min(8.5, round(_combined_virality_score(item) * (1.0 - min(0.35, _repetition_ratio(clip_transcript))), 2)),
                 "transcript": clip_transcript,
             }
         )
