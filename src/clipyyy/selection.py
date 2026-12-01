@@ -273,6 +273,44 @@ def _combined_virality_score(item: dict) -> float:
     return _bounded_score(item.get("overall_score")) or 0.0
 
 
+def _repetition_ratio(text: str, n: int = 4) -> float:
+    """Estimate how much of a transcript is made of repeated n-grams."""
+    tokens = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
+    if len(tokens) < n * 2:
+        return 0.0
+    grams = [tuple(tokens[index : index + n]) for index in range(len(tokens) - n + 1)]
+    duplicates = len(grams) - len(set(grams))
+    return duplicates / len(grams)
+
+
+def _metadata_overlap(text: str, transcript_text: str) -> float:
+    """Return the fraction of meaningful metadata words grounded in the spoken clip."""
+    stop_words = {
+        "about", "after", "again", "also", "been", "being", "from", "have", "into",
+        "just", "like", "more", "most", "that", "their", "them", "then", "there",
+        "these", "they", "this", "those", "through", "very", "what", "when", "where",
+        "which", "while", "with", "would", "your", "you", "the", "and", "for", "are",
+        "was", "were", "has", "had", "his", "her", "its", "our", "but", "not",
+    }
+    words = {
+        word for word in re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
+        if len(word) > 2 and word not in stop_words
+    }
+    spoken = set(re.findall(r"\w+", transcript_text.casefold(), flags=re.UNICODE))
+    if not words:
+        return 1.0
+    return len(words & spoken) / len(words)
+
+
+def _extractive_copy(text: str, limit: int) -> str:
+    """Create safe fallback copy from the actual transcript, never a model-invented summary."""
+    value = re.sub(r"\s+", " ", text).strip()
+    if len(value) <= limit:
+        return value
+    shortened = value[: limit + 1].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return shortened or value[:limit]
+
+
 def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> list[dict]:
     """Snap to sentences, drop clips outside the length range or overlapping a better one."""
     min_s, max_s = float(options["min_seconds"]), float(options["max_seconds"])
@@ -290,23 +328,46 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
         start, end = snap(start, end, sentences, min_s, max_s)
         if not (min_s - 0.5 <= end - start <= max_s + MAX_SENTENCE_OVERRUN_SECONDS + 0.5):
             continue
+        clip_transcript = excerpt(start, end, sentences)
+        # Do not turn obvious Whisper repetition loops into apparently high-scoring clips.
+        if _repetition_ratio(clip_transcript) > 0.28:
+            continue
         if any(start < c["end_seconds"] and c["start_seconds"] < end for c in accepted):
             continue
+
+        title = str(item.get("title", "")).strip()
+        post_title = str(item.get("post_title", "")).strip()
         hashtags, caption = clean_hashtags(item.get("hashtags"), str(item.get("caption", "")))
+        # Small local models can invent a story in the posting copy. Replace copy that
+        # is not lexically supported by the selected speech with extractive text.
+        if _metadata_overlap(title, clip_transcript) < 0.35:
+            title = _extractive_copy(clip_transcript, 90).title() or f"Clip {len(accepted) + 1}"
+        if _metadata_overlap(post_title, clip_transcript) < 0.35:
+            post_title = title
+        if _metadata_overlap(caption, clip_transcript) < 0.25:
+            caption = _extractive_copy(clip_transcript, 197)
+
         accepted.append(
             {
                 "start_seconds": round(start, 3),
                 "end_seconds": round(end, 3),
-                "title": str(item.get("title", "")).strip() or f"Clip {len(accepted) + 1}",
-                "post_title": str(item.get("post_title", "")).strip()[:100],
+                "title": title or f"Clip {len(accepted) + 1}",
+                "post_title": post_title[:100],
                 "caption": clean_caption(caption),
                 "hashtags": hashtags,
                 "broll_queries": [
                     str(q).strip() for q in (item.get("broll_queries") or []) if str(q).strip()
                 ][:8],
                 "rationale": str(item.get("rationale", "")).strip(),
-                "score": _combined_virality_score(item),
-                "transcript": excerpt(start, end, sentences),
+                "score": min(
+                    8.5,
+                    round(
+                        _combined_virality_score(item)
+                        * (1.0 - min(0.35, _repetition_ratio(clip_transcript))),
+                        2,
+                    ),
+                ),
+                "transcript": clip_transcript,
             }
         )
         if len(accepted) == options["clip_count"]:
