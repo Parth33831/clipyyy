@@ -388,3 +388,16 @@ def test_validate_replaces_ungrounded_model_metadata_with_spoken_words():
     assert result[0]["caption"] == (
         "He has become a new Ashotra in the world. It will be like that for everyone."
     )
+
+
+def test_validate_caps_unverified_model_scores_below_perfect():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "This is a useful complete thought."},
+            {"start": 10.0, "end": 20.0, "text": "It explains the point clearly."},
+        ]
+    }
+
+    result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
+
+    assert result[0]["score"] == 8.5
