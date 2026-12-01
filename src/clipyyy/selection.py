@@ -359,7 +359,14 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                     str(q).strip() for q in (item.get("broll_queries") or []) if str(q).strip()
                 ][:8],
                 "rationale": str(item.get("rationale", "")).strip(),
-                "score": min(8.5, round(_combined_virality_score(item) * (1.0 - min(0.35, _repetition_ratio(clip_transcript))), 2)),
+                "score": min(
+                    8.5,
+                    round(
+                        _combined_virality_score(item)
+                        * (1.0 - min(0.35, _repetition_ratio(clip_transcript))),
+                        2,
+                    ),
+                ),
                 "transcript": clip_transcript,
             }
         )
