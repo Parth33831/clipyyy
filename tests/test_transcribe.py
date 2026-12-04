@@ -1,4 +1,4 @@
-from clipyyy.transcribe import group_sentences
+from clipyyy.transcribe import _hindi_script_mismatch, group_sentences
 
 
 def test_group_sentences_splits_at_natural_pauses_without_punctuation():
@@ -31,3 +31,22 @@ def test_group_sentences_caps_long_unpunctuated_runs():
     sentences = group_sentences(words)
 
     assert [len(sentence["text"].split()) for sentence in sentences] == [40, 5]
+
+
+
+def test_hindi_transcription_detects_urdu_script_mismatch():
+    words = [{"word": word} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
+
+    assert _hindi_script_mismatch(words, "hi")
+
+
+def test_hindi_transcription_accepts_devanagari_script():
+    words = [{"word": word} for word in "यह एक हिंदी वाक्य है और यह सही है".split()]
+
+    assert not _hindi_script_mismatch(words, "hi")
+
+
+def test_urdu_language_is_not_flagged_for_urdu_script():
+    words = [{"word": word} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
+
+    assert not _hindi_script_mismatch(words, "ur")
