@@ -50,3 +50,40 @@ def test_urdu_language_is_not_flagged_for_urdu_script():
     words = [{"word": word} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
 
     assert not _hindi_script_mismatch(words, "ur")
+
+
+
+def test_transcribe_retries_hindi_when_auto_detection_emits_urdu_script(tmp_path, monkeypatch):
+    import clipyyy.transcribe as transcription
+
+    urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
+    hindi_words = [{"word": word, "start": 0.0, "end": 0.2} for word in "यह एक हिंदी वाक्य है और यह सही है".split()]
+    calls = []
+
+    monkeypatch.setattr(transcription, "run_ffmpeg", lambda *args: None)
+    monkeypatch.setattr(transcription, "load_wav", lambda path: [])
+
+    def fake_whisper(audio, model_size, language, device, compute_type, music=False):
+        calls.append(language)
+        return (urdu_words, "hi") if len(calls) == 1 else (hindi_words, "hi")
+
+    monkeypatch.setattr(transcription, "_run_whisper", fake_whisper)
+
+    result = transcription.transcribe(tmp_path / "source.mp4", tmp_path, "base")
+
+    assert calls == [None, "hi"]
+    assert result["language"] == "hi"
+    assert "हिंदी" in " ".join(word["word"] for word in result["words"])
+
+
+def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monkeypatch):
+    import pytest
+    import clipyyy.transcribe as transcription
+
+    urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
+    monkeypatch.setattr(transcription, "run_ffmpeg", lambda *args: None)
+    monkeypatch.setattr(transcription, "load_wav", lambda path: [])
+    monkeypatch.setattr(transcription, "_run_whisper", lambda *args, **kwargs: (urdu_words, "hi"))
+
+    with pytest.raises(ValueError, match="No clips were generated"):
+        transcription.transcribe(tmp_path / "source.mp4", tmp_path, "base")
