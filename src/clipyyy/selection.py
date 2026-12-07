@@ -238,9 +238,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                 break
             refill = validate_clips(raw, refill_transcript, refill_options)
             for candidate in refill:
-                candidate["overall_score"] = candidate.pop(
-                    "_selection_score", candidate.get("score", 0.0)
-                )
+                selection_score = candidate.pop("_selection_score", candidate.get("score", 0.0))
+                candidate["overall_score"] = selection_score
             candidates.extend(refill)
             candidates.sort(
                 key=lambda item: _num(item.get("overall_score", item.get("score")), 0.0),
