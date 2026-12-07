@@ -342,7 +342,9 @@ def test_validate_replaces_ungrounded_model_metadata_with_spoken_words():
         title="Introduction to Ashotra's Background and Achievements",
         post_title="The Inspiring Story of His Success",
     )
-    candidate["caption"] = "This clip introduces the main character, highlighting his background, qualities and achievements."
+    candidate["caption"] = (
+        "This clip introduces the main character, highlighting his background, qualities and achievements."
+    )
 
     result = validate_clips([candidate], transcript, OPTIONS)
 
@@ -383,6 +385,8 @@ def test_repeated_topic_phrases_across_sentences_are_not_treated_as_whisper_loop
     assert clips[0]["transcript"].startswith("sentence 0")
 
 def test_repeated_unpunctuated_whisper_loop_is_rejected():
-    transcript = {"sentences": [{"start": 0.0, "end": 20.0, "text": "हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ"}]}
+    transcript = {
+        "sentences": [{"start": 0.0, "end": 20.0, "text": "हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ"}]
+    }
 
     assert validate_clips([raw(0, 20)], transcript, OPTIONS) == []
