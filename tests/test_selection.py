@@ -130,6 +130,7 @@ def test_prompt_includes_options_and_instructions(transcript):
     assert "Follow for more" in system
     assert "[0.0-" in user and "Talk by Ann" in user
 
+
 class FakeLLM:
     model = "fake"
 
@@ -417,8 +418,6 @@ def test_repeated_topic_phrases_across_sentences_are_not_treated_as_whisper_loop
 
 
 def test_repeated_unpunctuated_whisper_loop_is_rejected():
-    transcript = {
-        "sentences": [{"start": 0.0, "end": 20.0, "text": "हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ"}]
-    }
+    transcript = {"sentences": [{"start": 0.0, "end": 20.0, "text": "हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ"}]}
 
     assert validate_clips([raw(0, 20)], transcript, OPTIONS) == []
