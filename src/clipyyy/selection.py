@@ -186,9 +186,7 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             if valid:
                 # Keep only candidates that passed this window's timestamp/length checks.
                 for candidate in valid:
-                    candidate["overall_score"] = candidate.pop(
-                        "_selection_score", candidate.get("score", 0.0)
-                    )
+                    candidate["overall_score"] = candidate.pop("_selection_score", candidate.get("score", 0.0))
                 candidates.extend(valid)
                 break
             last_error = "the model did not suggest a clip within the requested length"
@@ -291,16 +289,13 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
         return 0.0
 
     sentence_tokens = [
-        tuple(re.findall(r"\w+", part.casefold(), flags=re.UNICODE))
-        for part in re.split(r"[.!?؟۔]+", text)
+        tuple(re.findall(r"\w+", part.casefold(), flags=re.UNICODE)) for part in re.split(r"[.!?؟۔]+", text)
     ]
     sentence_tokens = [part for part in sentence_tokens if len(part) >= 3]
     counts: dict[tuple[str, ...], int] = {}
     for sentence in sentence_tokens:
         counts[sentence] = counts.get(sentence, 0) + 1
-    repeated_sentence_words = sum(
-        len(sentence) for sentence, count in counts.items() if count > 1
-    )
+    repeated_sentence_words = sum(len(sentence) for sentence, count in counts.items() if count > 1)
     sentence_ratio = repeated_sentence_words / max(1, sum(map(len, sentence_tokens)))
 
     # Catch unpunctuated Whisper loops (including a single repeated token).
@@ -326,14 +321,57 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
 def _metadata_overlap(text: str, transcript_text: str) -> float:
     """Return the fraction of meaningful metadata words grounded in the spoken clip."""
     stop_words = {
-        "about", "after", "again", "also", "been", "being", "from", "have", "into",
-        "just", "like", "more", "most", "that", "their", "them", "then", "there",
-        "these", "they", "this", "those", "through", "very", "what", "when", "where",
-        "which", "while", "with", "would", "your", "you", "the", "and", "for", "are",
-        "was", "were", "has", "had", "his", "her", "its", "our", "but", "not",
+        "about",
+        "after",
+        "again",
+        "also",
+        "been",
+        "being",
+        "from",
+        "have",
+        "into",
+        "just",
+        "like",
+        "more",
+        "most",
+        "that",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "through",
+        "very",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "with",
+        "would",
+        "your",
+        "you",
+        "the",
+        "and",
+        "for",
+        "are",
+        "was",
+        "were",
+        "has",
+        "had",
+        "his",
+        "her",
+        "its",
+        "our",
+        "but",
+        "not",
     }
     words = {
-        word for word in re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
+        word
+        for word in re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
         if len(word) > 2 and word not in stop_words
     }
     spoken = set(re.findall(r"\w+", transcript_text.casefold(), flags=re.UNICODE))
