@@ -186,7 +186,9 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             if valid:
                 # Keep only candidates that passed this window's timestamp/length checks.
                 for candidate in valid:
-                    candidate["overall_score"] = candidate.pop("score", 0.0)
+                    candidate["overall_score"] = candidate.pop(
+                        "_selection_score", candidate.get("score", 0.0)
+                    )
                 candidates.extend(valid)
                 break
             last_error = "the model did not suggest a clip within the requested length"
@@ -237,7 +239,9 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                 break
             refill = validate_clips(raw, refill_transcript, refill_options)
             for candidate in refill:
-                candidate["overall_score"] = candidate.pop("score", 0.0)
+                candidate["overall_score"] = candidate.pop(
+                    "_selection_score", candidate.get("score", 0.0)
+                )
             candidates.extend(refill)
             candidates.sort(
                 key=lambda item: _num(item.get("overall_score", item.get("score")), 0.0),
@@ -245,6 +249,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             )
             clips = validate_clips(candidates, transcript, options)
 
+    for clip in clips:
+        clip.pop("_selection_score", None)
     return {"model": llm.model, "clips": clips}
 
 
@@ -274,13 +280,47 @@ def _combined_virality_score(item: dict) -> float:
 
 
 def _repetition_ratio(text: str, n: int = 4) -> float:
-    """Estimate how much of a transcript is made of repeated n-grams."""
+    """Estimate repeated transcript loops without penalising recurring topic phrases.
+
+    Repeated n-grams anywhere in a clip are too aggressive: ordinary speech often
+    reuses phrases such as "building great products" across separate sentences.
+    Instead, measure duplicated complete sentences and adjacent repeated loops.
+    """
     tokens = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
-    if len(tokens) < n * 2:
+    if len(tokens) < 4:
         return 0.0
-    grams = [tuple(tokens[index : index + n]) for index in range(len(tokens) - n + 1)]
-    duplicates = len(grams) - len(set(grams))
-    return duplicates / len(grams)
+
+    sentence_tokens = [
+        tuple(re.findall(r"\w+", part.casefold(), flags=re.UNICODE))
+        for part in re.split(r"[.!?؟۔]+", text)
+    ]
+    sentence_tokens = [part for part in sentence_tokens if len(part) >= 3]
+    counts: dict[tuple[str, ...], int] = {}
+    for sentence in sentence_tokens:
+        counts[sentence] = counts.get(sentence, 0) + 1
+    repeated_sentence_words = sum(
+        len(sentence) for sentence, count in counts.items() if count > 1
+    )
+    sentence_ratio = repeated_sentence_words / max(1, sum(map(len, sentence_tokens)))
+
+    # Catch unpunctuated Whisper loops (including a single repeated token).
+    loop_words = 0
+    for width in range(1, min(12, len(tokens) // 3) + 1):
+        index = 0
+        while index + width * 3 <= len(tokens):
+            pattern = tokens[index : index + width]
+            repeats = 1
+            cursor = index + width
+            while tokens[cursor : cursor + width] == pattern:
+                repeats += 1
+                cursor += width
+            if repeats >= 3:
+                loop_words = max(loop_words, repeats * width)
+                index = cursor
+            else:
+                index += 1
+    loop_ratio = loop_words / len(tokens)
+    return max(sentence_ratio, loop_ratio)
 
 
 def _metadata_overlap(text: str, transcript_text: str) -> float:
@@ -367,6 +407,9 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                         2,
                     ),
                 ),
+                # Preserve the uncapped model score for cross-window ranking. The
+                # displayed score remains calibrated/capped for the UI.
+                "_selection_score": _combined_virality_score(item),
                 "transcript": clip_transcript,
             }
         )
