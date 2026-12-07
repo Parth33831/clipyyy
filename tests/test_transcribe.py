@@ -2,7 +2,6 @@ import clipyyy.transcribe as transcription
 from clipyyy.transcribe import _hindi_script_mismatch, group_sentences
 
 
-
 def test_group_sentences_splits_at_natural_pauses_without_punctuation():
     words = [
         {"word": "first", "start": 0.0, "end": 0.3},
