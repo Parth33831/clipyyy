@@ -186,7 +186,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             if valid:
                 # Keep only candidates that passed this window's timestamp/length checks.
                 for candidate in valid:
-                    candidate["overall_score"] = candidate.pop("_selection_score", candidate.get("score", 0.0))
+                    selection_score = candidate.pop("_selection_score", candidate.get("score", 0.0))
+                    candidate["overall_score"] = selection_score
                 candidates.extend(valid)
                 break
             last_error = "the model did not suggest a clip within the requested length"
