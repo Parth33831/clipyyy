@@ -23,9 +23,7 @@ def _hindi_script_mismatch(words: list[dict], language: str | None) -> bool:
         return False
     devanagari = sum("\u0900" <= char <= "\u097f" for char in letters)
     arabic = sum(
-        "\u0600" <= char <= "\u06ff"
-        or "\u0750" <= char <= "\u077f"
-        or "\u08a0" <= char <= "\u08ff"
+        "\u0600" <= char <= "\u06ff" or "\u0750" <= char <= "\u077f" or "\u08a0" <= char <= "\u08ff"
         for char in letters
     )
     return arabic >= 8 and arabic / len(letters) >= 0.35 and devanagari < arabic * 0.25
