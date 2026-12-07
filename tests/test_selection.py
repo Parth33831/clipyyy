@@ -401,3 +401,32 @@ def test_validate_caps_unverified_model_scores_below_perfect():
     result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
 
     assert result[0]["score"] == 8.5
+
+
+
+def test_repeated_topic_phrases_across_sentences_are_not_treated_as_whisper_loops():
+    transcript = {
+        "sentences": [
+            {
+                "start": float(i * 6),
+                "end": float((i + 1) * 6),
+                "text": f"sentence {i} talks about building great products today.",
+            }
+            for i in range(10)
+        ]
+    }
+
+    clips = validate_clips([raw(0, 20)], transcript, OPTIONS)
+
+    assert len(clips) == 1
+    assert clips[0]["transcript"].startswith("sentence 0")
+
+
+def test_repeated_unpunctuated_whisper_loop_is_rejected():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 20.0, "text": "हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ"}
+        ]
+    }
+
+    assert validate_clips([raw(0, 20)], transcript, OPTIONS) == []
