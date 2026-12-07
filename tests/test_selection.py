@@ -353,10 +353,7 @@ def test_campaign_brief_is_ignored_when_campaign_mode_is_off(transcript):
 def test_validate_rejects_transcript_with_repeated_whisper_loop():
     repeated = "This is the same sentence repeated again"
     transcript = {
-        "sentences": [
-            {"start": float(i * 4), "end": float((i + 1) * 4), "text": repeated}
-            for i in range(5)
-        ]
+        "sentences": [{"start": float(i * 4), "end": float((i + 1) * 4), "text": repeated} for i in range(5)]
     }
 
     assert validate_clips([raw(0, 20)], transcript, OPTIONS) == []
@@ -376,8 +373,7 @@ def test_validate_replaces_ungrounded_model_metadata_with_spoken_words():
         post_title="The Inspiring Story of His Success",
     )
     candidate["caption"] = (
-        "This clip introduces the main character, highlighting his background, "
-        "qualities and achievements."
+        "This clip introduces the main character, highlighting his background, qualities and achievements."
     )
 
     result = validate_clips([candidate], transcript, OPTIONS)
