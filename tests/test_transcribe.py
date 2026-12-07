@@ -83,8 +83,8 @@ def test_transcribe_retries_hindi_when_auto_detection_emits_urdu_script(tmp_path
 
 
 def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monkeypatch):
-    import clipyyy.transcribe as transcription
     import pytest
+    import clipyyy.transcribe as transcription
 
     urdu_words = [
         {"word": word, "start": 0.0, "end": 0.2}
