@@ -275,7 +275,9 @@ def _combined_virality_score(item: dict) -> float:
     return _bounded_score(item.get("overall_score")) or 0.0
 
 
-def _repetition_ratio(text: str, min_chunk: int = 4, max_chunk: int = 30) -> float:
+def _repetition_ratio(
+    text: str, min_chunk: int = 4, max_chunk: int = 30
+) -> float:
     """Measure adjacent repeated speech, not recurring vocabulary across a normal talk."""
     tokens = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
     if len(tokens) < min_chunk * 2:
@@ -308,14 +310,57 @@ def _repetition_ratio(text: str, min_chunk: int = 4, max_chunk: int = 30) -> flo
 def _metadata_overlap(text: str, transcript_text: str) -> float:
     """Return the fraction of meaningful metadata words grounded in the spoken clip."""
     stop_words = {
-        "about", "after", "again", "also", "been", "being", "from", "have", "into",
-        "just", "like", "more", "most", "that", "their", "them", "then", "there",
-        "these", "they", "this", "those", "through", "very", "what", "when", "where",
-        "which", "while", "with", "would", "your", "you", "the", "and", "for", "are",
-        "was", "were", "has", "had", "his", "her", "its", "our", "but", "not",
+        "about",
+        "after",
+        "again",
+        "also",
+        "been",
+        "being",
+        "from",
+        "have",
+        "into",
+        "just",
+        "like",
+        "more",
+        "most",
+        "that",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "through",
+        "very",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "with",
+        "would",
+        "your",
+        "you",
+        "the",
+        "and",
+        "for",
+        "are",
+        "was",
+        "were",
+        "has",
+        "had",
+        "his",
+        "her",
+        "its",
+        "our",
+        "but",
+        "not",
     }
     words = {
-        word for word in re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
+        word
+        for word in re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
         if len(word) > 2 and word not in stop_words
     }
     spoken = set(re.findall(r"\w+", transcript_text.casefold(), flags=re.UNICODE))
