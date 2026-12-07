@@ -17,7 +17,6 @@ def test_group_sentences_splits_at_natural_pauses_without_punctuation():
     assert sentences[1]["start"] == 1.9
 
 
-
 def test_group_sentences_keeps_short_pauses_together():
     words = [
         {"word": "this", "start": 0.0, "end": 0.2},
@@ -25,7 +24,6 @@ def test_group_sentences_keeps_short_pauses_together():
     ]
 
     assert len(group_sentences(words)) == 1
-
 
 
 def test_group_sentences_caps_long_unpunctuated_runs():
@@ -36,12 +34,10 @@ def test_group_sentences_caps_long_unpunctuated_runs():
     assert [len(sentence["text"].split()) for sentence in sentences] == [40, 5]
 
 
-
 def test_hindi_transcription_detects_urdu_script_mismatch():
     words = [{"word": word} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
 
     assert _hindi_script_mismatch(words, "hi")
-
 
 
 def test_hindi_transcription_accepts_devanagari_script():
@@ -50,12 +46,10 @@ def test_hindi_transcription_accepts_devanagari_script():
     assert not _hindi_script_mismatch(words, "hi")
 
 
-
 def test_urdu_language_is_not_flagged_for_urdu_script():
     words = [{"word": word} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
 
     assert not _hindi_script_mismatch(words, "ur")
-
 
 
 def test_transcribe_retries_hindi_when_auto_detection_emits_urdu_script(tmp_path, monkeypatch):
@@ -79,7 +73,6 @@ def test_transcribe_retries_hindi_when_auto_detection_emits_urdu_script(tmp_path
     assert calls == [None, "hi"]
     assert result["language"] == "hi"
     assert "हिंदी" in " ".join(word["word"] for word in result["words"])
-
 
 
 def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monkeypatch):
