@@ -5,6 +5,7 @@ from clipyyy.selection import build_prompt, clean_caption, clean_hashtags, selec
 
 OPTIONS = {"clip_count": 3, "min_seconds": 15, "max_seconds": 30, "instructions": ""}
 
+
 def raw(start, end, rank=1, **extra):
     return {
         "rank": rank,
@@ -19,19 +20,23 @@ def raw(start, end, rank=1, **extra):
         **extra,
     }
 
+
 def test_snap_moves_to_sentence_boundaries(transcript):
     start, end = snap(6.3, 23.0, transcript["sentences"], 15, 30)
     assert start == 6.0
     assert end == pytest.approx(transcript["sentences"][3]["end"])
 
+
 def test_snap_extends_short_clip_to_minimum(transcript):
     start, end = snap(0.1, 5.0, transcript["sentences"], 15, 30)
     assert end - start >= 15
+
 
 def test_snap_trims_long_clip_at_sentence_end(transcript):
     start, end = snap(0.0, 59.0, transcript["sentences"], 15, 30)
     assert end - start <= 38
     assert end in {s["end"] for s in transcript["sentences"]}
+
 
 def test_validate_drops_overlaps_and_renumbers(transcript):
     clips = validate_clips([raw(0, 20, 1), raw(5, 25, 2), raw(36, 55, 3)], transcript, OPTIONS)
@@ -39,9 +44,11 @@ def test_validate_drops_overlaps_and_renumbers(transcript):
     assert clips[1]["start_seconds"] == 36.0
     assert clips[0]["transcript"].startswith("sentence 0")
 
+
 def test_validate_respects_clip_count(transcript):
     options = {**OPTIONS, "clip_count": 1}
     assert len(validate_clips([raw(0, 20, 1), raw(36, 55, 2)], transcript, options)) == 1
+
 
 def test_validate_uses_retention_and_shareability_in_virality_score(transcript):
     clip = raw(
@@ -58,10 +65,12 @@ def test_validate_uses_retention_and_shareability_in_virality_score(transcript):
 
     assert result[0]["score"] == pytest.approx(8.35)
 
+
 def test_validate_falls_back_to_legacy_overall_score_without_new_components(transcript):
     result = validate_clips([raw(0, 20)], transcript, OPTIONS)
 
     assert result[0]["score"] == 8.0
+
 
 def test_validate_bounds_virality_component_scores(transcript):
     clip = raw(
@@ -78,8 +87,10 @@ def test_validate_bounds_virality_component_scores(transcript):
 
     assert result[0]["score"] == pytest.approx(7.95)
 
+
 def test_validate_skips_garbage(transcript):
     assert validate_clips([{"rank": 1, "start_seconds": "x"}], transcript, OPTIONS) == []
+
 
 def test_validate_rejects_clip_that_extends_past_transcript_end():
     transcript = {
@@ -90,6 +101,7 @@ def test_validate_rejects_clip_that_extends_past_transcript_end():
     }
     assert validate_clips([raw(20, 40)], transcript, OPTIONS) == []
 
+
 def test_caption_and_hashtag_cleanup():
     assert clean_caption("Great point (87 chars)") == "Great point"
     tags, caption = clean_hashtags(
@@ -99,12 +111,14 @@ def test_caption_and_hashtag_cleanup():
     assert caption == "Build things"
     assert tags == ["#growth", "#Startups", "#founders"]
 
+
 def test_prompt_requests_retention_and_shareability_scores(transcript):
     system, _ = build_prompt({"title": "Talk"}, transcript, OPTIONS)
 
     assert "retention_score" in system
     assert "shareability_score" in system
     assert "25% retention" in system
+
 
 def test_prompt_includes_options_and_instructions(transcript):
     system, user = build_prompt(
@@ -132,15 +146,18 @@ class FakeLLM:
             raise response
         return response
 
+
 def test_select_clips_retries_until_valid(transcript):
     llm = FakeLLM([LLMError("boom"), {"clips": [{"rank": 1}]}, {"clips": [raw(0, 20)]}])
     result = select_clips(llm, {"title": "x"}, transcript, {**OPTIONS, "clip_count": 1})
     assert llm.calls == 3
     assert result["model"] == "fake" and len(result["clips"]) == 1
 
+
 def test_select_clips_without_speech_fails():
     with pytest.raises(ValueError, match="No speech"):
         select_clips(FakeLLM([]), {}, {"sentences": []}, OPTIONS)
+
 
 def test_long_transcript_is_analysed_in_multiple_windows():
     transcript = {
@@ -170,6 +187,7 @@ def test_long_transcript_is_analysed_in_multiple_windows():
     assert result["clips"][1]["start_seconds"] == 0.0
     assert all("Select exactly 2 non-overlapping clips" in system for system, _ in llm.prompts)
 
+
 def test_long_local_selection_distributes_candidates_across_windows():
     transcript = {
         "language": "en",
@@ -187,12 +205,14 @@ def test_long_local_selection_distributes_candidates_across_windows():
     assert llm.calls == 4
     assert all("Select exactly 2 non-overlapping clips" in system for system, _ in llm.prompts)
 
+
 def test_selection_does_not_retry_non_retryable_llm_failure(transcript):
     error = LLMError("local model timed out", retryable=False)
     llm = FakeLLM([error, {"clips": [raw(0, 20)]}])
     with pytest.raises(ValueError, match="local model timed out"):
         select_clips(llm, {"title": "x"}, transcript, OPTIONS)
     assert llm.calls == 1
+
 
 def test_local_model_timeout_aborts_all_remaining_windows():
     transcript = {
@@ -212,6 +232,7 @@ def test_local_model_timeout_aborts_all_remaining_windows():
         select_clips(llm, {"title": "Long talk"}, transcript, OPTIONS)
     assert llm.calls == 1
 
+
 def test_local_model_invalid_output_is_not_retried(transcript):
     llm = FakeLLM([{"clips": [{"rank": 1}]}])
     llm.provider = type("LocalProvider", (), {"local": True})()
@@ -220,6 +241,7 @@ def test_local_model_invalid_output_is_not_retried(transcript):
         select_clips(llm, {"title": "x"}, transcript, OPTIONS)
 
     assert llm.calls == 1
+
 
 def test_snap_finishes_next_sentence_when_target_is_reached():
     sentences = [
@@ -235,6 +257,7 @@ def test_snap_finishes_next_sentence_when_target_is_reached():
     assert start == 0.0
     assert end == 36.0
 
+
 def test_validate_allows_small_sentence_completion_overrun():
     transcript = {
         "sentences": [
@@ -247,6 +270,7 @@ def test_validate_allows_small_sentence_completion_overrun():
 
     assert len(clips) == 1
     assert clips[0]["end_seconds"] == 36.0
+
 
 def test_hosted_long_selection_refills_missing_clips_from_unused_sentences():
     transcript = {
@@ -277,6 +301,7 @@ def test_hosted_long_selection_refills_missing_clips_from_unused_sentences():
     assert {clip["start_seconds"] for clip in result["clips"]} == {0.0, 20.0}
     assert llm.calls == 5
 
+
 def test_hosted_single_window_selection_refills_missing_clips():
     transcript = {
         "language": "en",
@@ -299,6 +324,7 @@ def test_hosted_single_window_selection_refills_missing_clips():
     assert llm.calls == 2
     assert "Find additional moments only" in llm.prompts[1][1]
 
+
 def test_campaign_brief_is_added_as_high_priority_selection_guidance(transcript):
     system, _ = build_prompt(
         {"title": "Anime source", "duration_seconds": 60},
@@ -313,6 +339,7 @@ def test_campaign_brief_is_added_as_high_priority_selection_guidance(transcript)
     assert "Use emotional anime scenes. Show English lyrics." in system
     assert "hard creative constraints" in system
 
+
 def test_campaign_brief_is_ignored_when_campaign_mode_is_off(transcript):
     system, _ = build_prompt(
         {"title": "Talk", "duration_seconds": 60},
@@ -321,6 +348,7 @@ def test_campaign_brief_is_ignored_when_campaign_mode_is_off(transcript):
     )
     assert "CAMPAIGN REQUIREMENTS" not in system
 
+
 def test_validate_rejects_transcript_with_repeated_whisper_loop():
     repeated = "This is the same sentence repeated again"
     transcript = {
@@ -328,6 +356,7 @@ def test_validate_rejects_transcript_with_repeated_whisper_loop():
     }
 
     assert validate_clips([raw(0, 20)], transcript, OPTIONS) == []
+
 
 def test_validate_replaces_ungrounded_model_metadata_with_spoken_words():
     transcript = {
@@ -355,6 +384,7 @@ def test_validate_replaces_ungrounded_model_metadata_with_spoken_words():
         "He has become a new Ashotra in the world. It will be like that for everyone."
     )
 
+
 def test_validate_caps_unverified_model_scores_below_perfect():
     transcript = {
         "sentences": [
@@ -366,6 +396,7 @@ def test_validate_caps_unverified_model_scores_below_perfect():
     result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
 
     assert result[0]["score"] == 8.5
+
 
 def test_repeated_topic_phrases_across_sentences_are_not_treated_as_whisper_loops():
     transcript = {
@@ -383,6 +414,7 @@ def test_repeated_topic_phrases_across_sentences_are_not_treated_as_whisper_loop
 
     assert len(clips) == 1
     assert clips[0]["transcript"].startswith("sentence 0")
+
 
 def test_repeated_unpunctuated_whisper_loop_is_rejected():
     transcript = {
