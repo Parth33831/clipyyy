@@ -1,3 +1,4 @@
+import clipyyy.transcribe as transcription
 from clipyyy.transcribe import _hindi_script_mismatch, group_sentences
 
 
@@ -33,7 +34,6 @@ def test_group_sentences_caps_long_unpunctuated_runs():
     assert [len(sentence["text"].split()) for sentence in sentences] == [40, 5]
 
 
-
 def test_hindi_transcription_detects_urdu_script_mismatch():
     words = [{"word": word} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
 
@@ -52,12 +52,11 @@ def test_urdu_language_is_not_flagged_for_urdu_script():
     assert not _hindi_script_mismatch(words, "ur")
 
 
-
 def test_transcribe_retries_hindi_when_auto_detection_emits_urdu_script(tmp_path, monkeypatch):
-    import clipyyy.transcribe as transcription
-
-    urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
-    hindi_words = [{"word": word, "start": 0.0, "end": 0.2} for word in "यह एक हिंदी वाक्य है और यह सही है".split()]
+    urdu_text = "یہ ایک اردو جملہ ہے اور یہ درست ہے"
+    hindi_text = "यह एक हिंदी वाक्य है और यह सही है"
+    urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in urdu_text.split()]
+    hindi_words = [{"word": word, "start": 0.0, "end": 0.2} for word in hindi_text.split()]
     calls = []
 
     monkeypatch.setattr(transcription, "run_ffmpeg", lambda *args: None)
@@ -78,9 +77,10 @@ def test_transcribe_retries_hindi_when_auto_detection_emits_urdu_script(tmp_path
 
 def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monkeypatch):
     import pytest
-    import clipyyy.transcribe as transcription
 
-    urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()]
+    urdu_text = "یہ ایک اردو جملہ ہے اور یہ درست ہے"
+    urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in urdu_text.split()]
+
     monkeypatch.setattr(transcription, "run_ffmpeg", lambda *args: None)
     monkeypatch.setattr(transcription, "load_wav", lambda path: [])
     monkeypatch.setattr(transcription, "_run_whisper", lambda *args, **kwargs: (urdu_words, "hi"))
