@@ -88,10 +88,7 @@ def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monke
 
     urdu_text = "یہ ایک اردو جملہ ہے اور یہ درست ہے"
     urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in urdu_text.split()]
-    #
-        {"word": word, "start": 0.0, "end": 0.2}
-        for word in "یہ ایک اردو جملہ ہے اور یہ درست ہے".split()
-    ]
+
     monkeypatch.setattr(transcription, "run_ffmpeg", lambda *args: None)
     monkeypatch.setattr(transcription, "load_wav", lambda path: [])
     monkeypatch.setattr(transcription, "_run_whisper", lambda *args, **kwargs: (urdu_words, "hi"))
