@@ -186,7 +186,7 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             if valid:
                 # Keep only candidates that passed this window's timestamp/length checks.
                 for candidate in valid:
-                    candidate["overall_score"] = candidate.pop("score", 0.0)
+                    candidate["overall_score"] = candidate.pop("selection_score", 0.0)
                 candidates.extend(valid)
                 break
             last_error = "the model did not suggest a clip within the requested length"
@@ -245,6 +245,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             )
             clips = validate_clips(candidates, transcript, options)
 
+    for clip in clips:
+        clip.pop("selection_score", None)
     return {"model": llm.model, "clips": clips}
 
 
@@ -273,14 +275,34 @@ def _combined_virality_score(item: dict) -> float:
     return _bounded_score(item.get("overall_score")) or 0.0
 
 
-def _repetition_ratio(text: str, n: int = 4) -> float:
-    """Estimate how much of a transcript is made of repeated n-grams."""
+def _repetition_ratio(text: str, min_chunk: int = 4, max_chunk: int = 30) -> float:
+    """Measure adjacent repeated speech, not recurring vocabulary across a normal talk."""
     tokens = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
-    if len(tokens) < n * 2:
+    if len(tokens) < min_chunk * 2:
         return 0.0
-    grams = [tuple(tokens[index : index + n]) for index in range(len(tokens) - n + 1)]
-    duplicates = len(grams) - len(set(grams))
-    return duplicates / len(grams)
+
+    repeated = [False] * len(tokens)
+    longest_run = 0
+    for size in range(min_chunk, min(max_chunk, len(tokens) // 2) + 1):
+        index = 0
+        while index + size * 2 <= len(tokens):
+            chunk = tokens[index : index + size]
+            if chunk != tokens[index + size : index + size * 2]:
+                index += 1
+                continue
+
+            end = index + size * 2
+            while end + size <= len(tokens) and tokens[end : end + size] == chunk:
+                end += size
+            run_length = end - index
+            if run_length > longest_run:
+                longest_run = run_length
+                repeated = [False] * len(tokens)
+                for position in range(index, end):
+                    repeated[position] = True
+            index = end
+
+    return sum(repeated) / len(tokens)
 
 
 def _metadata_overlap(text: str, transcript_text: str) -> float:
@@ -367,6 +389,7 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                         2,
                     ),
                 ),
+                "selection_score": _combined_virality_score(item),
                 "transcript": clip_transcript,
             }
         )
