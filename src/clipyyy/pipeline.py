@@ -917,12 +917,22 @@ def rerender_campaign(run_id: str, rebuild_montage: bool = False) -> dict:
 
 
 def retry(run_id: str, from_stage: str | None = None) -> None:
-    """Queue a run again. With ``from_stage`` that stage and every later one are redone."""
+    """Queue a run again and mark outputs from its previous attempt as no longer current."""
     if from_stage:
         work = run_dir(run_id) / "work"
         for name in STAGE_NAMES[STAGE_NAMES.index(from_stage) :]:
             (work / f"{name}.json").unlink(missing_ok=True)
             db.set_stage(run_id, name, "pending")
+
+    # Keep old clip rows (and their publishing history) intact, but never present
+    # them as ready after a retry starts. A failed early stage must not leave stale
+    # videos looking like fresh results for the current attempt.
+    for clip in db.list_clips(run_id):
+        db.update_clip(
+            clip["id"],
+            status="failed",
+            error="Previous output is stale because this run is being retried.",
+        )
     db.update_run(run_id, status="queued", error=None)
 
 
