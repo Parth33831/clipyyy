@@ -66,7 +66,6 @@ def transcribe(video_path: Path, work_dir: Path, model_size: str, language: str 
     return {"language": detected, "model": model_size, "words": words, "sentences": group_sentences(words)}
 
 
-
 def _vtt_seconds(value: str) -> float:
     parts = value.replace(",", ".").split(":")
     if len(parts) == 2:
