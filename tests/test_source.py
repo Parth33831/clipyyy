@@ -20,3 +20,24 @@ def test_cookie_settings_are_passed_to_yt_dlp(tmp_path):
     db.set_setting("ytdlp_cookies_file", str(tmp_path / "c.txt"))
     args = base_args()
     assert "--cookies" in args and "--cookies-from-browser" not in args
+
+
+def test_fetch_hindi_subtitles_returns_downloaded_vtt(tmp_path, monkeypatch):
+    from clipyyy import source
+
+    def fake_run(args):
+        output = tmp_path / "source.hi.vtt"
+        output.write_text("WEBVTT\n", encoding="utf-8")
+        return None
+
+    monkeypatch.setattr(source, "_run", fake_run)
+
+    result = source.fetch_hindi_subtitles("https://youtu.be/example", tmp_path)
+
+    assert result == tmp_path / "source.hi.vtt"
+
+
+def test_fetch_hindi_subtitles_skips_local_files(tmp_path):
+    from clipyyy.source import fetch_hindi_subtitles
+
+    assert fetch_hindi_subtitles(str(tmp_path / "video.mp4"), tmp_path) is None

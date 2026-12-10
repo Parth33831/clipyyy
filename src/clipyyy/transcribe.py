@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import logging
+import re
 from pathlib import Path
 
 from clipyyy.config import home
@@ -62,6 +64,74 @@ def transcribe(video_path: Path, work_dir: Path, model_size: str, language: str 
 
     audio_path.unlink(missing_ok=True)
     return {"language": detected, "model": model_size, "words": words, "sentences": group_sentences(words)}
+
+
+def _vtt_seconds(value: str) -> float:
+    parts = value.replace(",", ".").split(":")
+    if len(parts) == 2:
+        hours = 0
+        minutes, seconds = parts
+    elif len(parts) == 3:
+        hours, minutes, seconds = parts
+    else:
+        raise ValueError(f"Invalid WebVTT timestamp: {value}")
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def transcribe_subtitles(subtitle_path: Path) -> dict:
+    """Convert downloaded WebVTT captions into timed words for the existing pipeline."""
+    content = subtitle_path.read_text(encoding="utf-8-sig", errors="replace")
+    words: list[dict] = []
+    lines = content.replace("\r", "").splitlines()
+    index = 0
+    timing = re.compile(
+        r"(?P<start>(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+"
+        r"(?P<end>(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})"
+    )
+    while index < len(lines):
+        match = timing.search(lines[index])
+        if not match:
+            index += 1
+            continue
+        start = _vtt_seconds(match.group("start"))
+        end = _vtt_seconds(match.group("end"))
+        index += 1
+        cue_lines = []
+        while index < len(lines) and lines[index].strip():
+            line = re.sub(r"<[^>]+>", "", lines[index])
+            line = html.unescape(line).strip()
+            if line and not line.startswith(("NOTE", "STYLE", "REGION")):
+                cue_lines.append(line)
+            index += 1
+        text = " ".join(cue_lines).strip()
+        tokens = text.split()
+        if end > start and tokens:
+            # VTT supplies phrase-level timing. Spread words proportionally by
+            # character count so downstream word-highlighting has stable timings.
+            weights = [max(1, len(token)) for token in tokens]
+            total = sum(weights)
+            cursor = start
+            for token, weight in zip(tokens, weights, strict=True):
+                token_end = cursor + (end - start) * weight / total
+                words.append(
+                    {
+                        "word": token,
+                        "start": round(cursor, 3),
+                        "end": round(token_end, 3),
+                    }
+                )
+                cursor = token_end
+        index += 1
+    if not words:
+        raise ValueError("The downloaded Hindi subtitle file contained no usable captions.")
+    if _hindi_script_mismatch(words, "hi"):
+        raise ValueError("The downloaded Hindi subtitles use Urdu/Arabic script, not Devanagari.")
+    return {
+        "language": "hi",
+        "model": "YouTube subtitles",
+        "words": words,
+        "sentences": group_sentences(words),
+    }
 
 
 def transcribe_music(audio_path: Path, work_dir: Path, model_size: str, language: str = "auto") -> dict:
