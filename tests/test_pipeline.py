@@ -544,3 +544,32 @@ def test_retry_marks_previous_clips_stale_without_deleting_them(tmp_path, monkey
     assert clips[0]["status"] == "failed"
     assert "stale" in clips[0]["error"]
     assert clips[0]["file_path"] == str(tmp_path / "old-clip.mp4")
+
+
+def test_url_transcription_prefers_available_hindi_subtitles(tmp_path, monkeypatch):
+    from clipyyy import source, transcribe
+
+    expected = {
+        "language": "hi",
+        "model": "YouTube subtitles",
+        "words": [{"word": f"शब्द{i}", "start": float(i), "end": float(i + 1)} for i in range(5)],
+        "sentences": [],
+    }
+    monkeypatch.setattr(source, "fetch_hindi_subtitles", lambda url, work_dir: tmp_path / "captions.vtt")
+    monkeypatch.setattr(transcribe, "transcribe_subtitles", lambda path: expected)
+    monkeypatch.setattr(
+        transcribe,
+        "transcribe",
+        lambda *args: (_ for _ in ()).throw(AssertionError("Whisper should not run")),
+    )
+
+    ctx = pipeline.Context(
+        run_id="youtube-subtitle-test",
+        source="https://youtu.be/example",
+        options=pipeline.ClipOptions(language="auto").model_dump(),
+        work_dir=tmp_path,
+        out_dir=tmp_path / "clips",
+        state={"download": {"video_path": str(tmp_path / "source.mp4")}},
+    )
+
+    assert pipeline.stage_transcribe(ctx) == expected
