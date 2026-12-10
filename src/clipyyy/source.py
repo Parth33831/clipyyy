@@ -133,7 +133,6 @@ def _link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
-
 def fetch_hindi_subtitles(url: str, work_dir: Path) -> Path | None:
     """Download available Hindi manual/automatic captions for a URL source."""
     if not is_url(url):
