@@ -72,10 +72,14 @@ def _run_whisper(
         language=language,
         word_timestamps=True,
         vad_filter=not music,
-        beam_size=5 if music else 1,
+        # A wider beam improves word accuracy on CPU; disabling cross-window text
+        # conditioning prevents one bad phrase from echoing through the rest of a talk.
+        beam_size=5,
         condition_on_previous_text=music,
         temperature=0.0,
         no_speech_threshold=0.6,
+        log_prob_threshold=-1.0,
+        compression_ratio_threshold=2.4,
     )
     words = [
         {"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3)}
