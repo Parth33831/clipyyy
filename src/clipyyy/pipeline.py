@@ -135,14 +135,28 @@ def stage_transcribe(ctx: Context) -> dict:
         # Dialogue selection is creator-led/manual. Avoid transcribing every source;
         # only the attached music is transcribed when an editable lyric draft is needed.
         return {"language": "campaign", "sources": []}
-    from clipyyy.transcribe import transcribe
+    from clipyyy.transcribe import transcribe, transcribe_subtitles
+
+    language = ctx.options["language"]
+    if language in ("", "auto", "hi") and ctx.source.startswith(("http://", "https://")):
+        from clipyyy.source import fetch_hindi_subtitles
+
+        subtitle_path = fetch_hindi_subtitles(ctx.source, ctx.work_dir)
+        if subtitle_path:
+            try:
+                subtitle_result = transcribe_subtitles(subtitle_path)
+                if len(subtitle_result["words"]) >= 5:
+                    logger.info("Using available Hindi YouTube subtitles instead of local speech recognition")
+                    return subtitle_result
+            except ValueError as exc:
+                logger.warning("Hindi YouTube subtitles were unusable; falling back to Whisper: %s", exc)
 
     model_size = get_setting("whisper_model") or "base"
     return transcribe(
         Path(ctx.state["download"]["video_path"]),
         ctx.work_dir,
         model_size,
-        ctx.options["language"],
+        language,
     )
 
 
