@@ -83,11 +83,11 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
     """Convert downloaded WebVTT captions into timed words for the existing pipeline."""
     content = subtitle_path.read_text(encoding="utf-8-sig", errors="replace")
     words: list[dict] = []
-    lines = content.replace("\\r", "").splitlines()
+    lines = content.replace("\r", "").splitlines()
     index = 0
     timing = re.compile(
-        r"(?P<start>(?:\\d{2}:)?\\d{2}:\\d{2}[.,]\\d{3})\\s+-->\\s+"
-        r"(?P<end>(?:\\d{2}:)?\\d{2}:\\d{2}[.,]\\d{3})"
+        r"(?P<start>(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+"
+        r"(?P<end>(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})"
     )
     while index < len(lines):
         match = timing.search(lines[index])
