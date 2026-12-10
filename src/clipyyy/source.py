@@ -133,6 +133,37 @@ def _link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+
+def fetch_hindi_subtitles(url: str, work_dir: Path) -> Path | None:
+    """Download available Hindi manual/automatic captions for a URL source."""
+    if not is_url(url):
+        return None
+    work_dir.mkdir(parents=True, exist_ok=True)
+    output = work_dir / "source.%(ext)s"
+    args = [
+        "--skip-download",
+        "--write-subs",
+        "--write-auto-subs",
+        "--sub-langs",
+        "hi,hi-orig",
+        "--sub-format",
+        "vtt",
+        "--output",
+        str(output),
+        url,
+    ]
+    try:
+        _run(args)
+    except RuntimeError:
+        # A video without Hindi captions must still be eligible for Whisper.
+        return None
+    candidates = sorted(
+        work_dir.glob("source*.vtt"),
+        key=lambda path: ("orig" in path.stem, path.name),
+    )
+    return candidates[0] if candidates else None
+
+
 def fetch_sources(sources: list[str], work_dir: Path) -> dict:
     """Download or stage up to six videos as one campaign source collection."""
     if not 1 <= len(sources) <= 6:
