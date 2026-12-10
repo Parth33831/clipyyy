@@ -87,3 +87,36 @@ def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monke
 
     with pytest.raises(ValueError, match="No clips were generated"):
         transcription.transcribe(tmp_path / "source.mp4", tmp_path, "base")
+
+
+def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
+    from clipyyy.transcribe import transcribe_subtitles
+
+    path = tmp_path / "source.hi.vtt"
+    path.write_text(
+        "WEBVTT\\n\\n00:00:01.000 --> 00:00:03.000\\nयह एक हिंदी वाक्य है।\\n",
+        encoding="utf-8",
+    )
+
+    result = transcribe_subtitles(path)
+
+    assert result["language"] == "hi"
+    assert result["model"] == "YouTube subtitles"
+    assert [item["word"] for item in result["words"]] == ["यह", "एक", "हिंदी", "वाक्य", "है।"]
+    assert result["words"][0]["start"] == 1.0
+    assert result["words"][-1]["end"] == 3.0
+
+
+def test_transcribe_subtitles_rejects_urdu_script_for_hindi(tmp_path):
+    import pytest
+
+    from clipyyy.transcribe import transcribe_subtitles
+
+    path = tmp_path / "source.hi.vtt"
+    path.write_text(
+        "WEBVTT\\n\\n00:00:01.000 --> 00:00:03.000\\nیہ ایک اردو جملہ ہے اور یہ درست ہے\\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Urdu/Arabic script"):
+        transcribe_subtitles(path)
