@@ -13,6 +13,24 @@ logger = logging.getLogger(__name__)
 SENTENCE_ENDINGS = (".", "!", "?", "…", "。", "？", "！", "؟", "।")
 
 
+def _hindi_script_mismatch(words: list[dict], language: str | None) -> bool:
+    """Detect Hindi language metadata paired with predominantly Urdu/Arabic script."""
+    if language != "hi" or not words:
+        return False
+    text = " ".join(str(item.get("word", "")) for item in words)
+    letters = [char for char in text if char.isalpha()]
+    if not letters:
+        return False
+    devanagari = sum("\u0900" <= char <= "\u097f" for char in letters)
+    arabic = sum(
+        "\u0600" <= char <= "\u06ff"
+        or "\u0750" <= char <= "\u077f"
+        or "\u08a0" <= char <= "\u08ff"
+        for char in letters
+    )
+    return arabic >= 8 and arabic / len(letters) >= 0.35 and devanagari < arabic * 0.25
+
+
 def transcribe(video_path: Path, work_dir: Path, model_size: str, language: str = "auto") -> dict:
     audio_path = work_dir / "audio.wav"
     run_ffmpeg(
@@ -20,14 +38,30 @@ def transcribe(video_path: Path, work_dir: Path, model_size: str, language: str 
     )
     audio = load_wav(audio_path)
     lang = None if language in ("", "auto") else language
+    device, compute_type = "auto", "default"
     try:
-        words, detected = _run_whisper(audio, model_size, lang, "auto", "default")
+        words, detected = _run_whisper(audio, model_size, lang, device, compute_type)
     except RuntimeError as exc:
         # A GPU without the CUDA libraries faster-whisper expects: fall back to the CPU.
         if not any(k in str(exc).lower() for k in ("cuda", "cublas", "cudnn")):
             raise
         logger.warning("GPU transcription unavailable (%s); using the CPU", exc)
-        words, detected = _run_whisper(audio, model_size, lang, "cpu", "int8")
+        device, compute_type = "cpu", "int8"
+        words, detected = _run_whisper(audio, model_size, lang, device, compute_type)
+
+    # Hindi is normally written in Devanagari. Whisper occasionally reports Hindi
+    # while emitting Urdu/Arabic script; retry once with Hindi explicitly selected
+    # rather than letting corrupted text drive clip selection and captions.
+    if _hindi_script_mismatch(words, detected):
+        logger.warning("Hindi detected with Urdu/Arabic-script output; retrying with Hindi forced")
+        words, detected = _run_whisper(audio, model_size, "hi", device, compute_type)
+        if _hindi_script_mismatch(words, detected):
+            raise ValueError(
+                "Hindi speech was detected, but transcription remained in Urdu/Arabic script "
+                "after a Hindi retry. No clips were generated; check the source language or "
+                "select the correct language before retrying."
+            )
+
     audio_path.unlink(missing_ok=True)
     return {"language": detected, "model": model_size, "words": words, "sentences": group_sentences(words)}
 
