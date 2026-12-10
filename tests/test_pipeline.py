@@ -508,3 +508,39 @@ def test_campaign_text_overlay_pipeline_rejects_unapproved_font_family(monkeypat
                 }
             ],
         )
+
+
+def test_retry_marks_previous_clips_stale_without_deleting_them(tmp_path, monkeypatch):
+    run = db.create_run("file.mp4", pipeline.ClipOptions().model_dump(), status="completed")
+    run_root = tmp_path / run["id"]
+    (run_root / "work").mkdir(parents=True)
+    monkeypatch.setattr(pipeline, "run_dir", lambda run_id: run_root)
+
+    original = db.replace_clips(
+        run["id"],
+        [
+            {
+                "rank": 1,
+                "start_seconds": 10.0,
+                "end_seconds": 40.0,
+                "title": "Previous clip",
+                "post_title": "Previous post",
+                "caption": "Old caption",
+                "hashtags": [],
+                "rationale": "Old result",
+                "score": 7.0,
+                "transcript": "Old transcript",
+                "file_path": str(tmp_path / "old-clip.mp4"),
+                "status": "ready",
+            }
+        ],
+    )[0]
+
+    pipeline.retry(run["id"], from_stage="transcribe")
+
+    clips = db.list_clips(run["id"])
+    assert len(clips) == 1
+    assert clips[0]["id"] == original["id"]
+    assert clips[0]["status"] == "failed"
+    assert "stale" in clips[0]["error"]
+    assert clips[0]["file_path"] == str(tmp_path / "old-clip.mp4")
