@@ -27,7 +27,7 @@ def test_fetch_hindi_subtitles_returns_downloaded_vtt(tmp_path, monkeypatch):
 
     def fake_run(args):
         output = tmp_path / "source.hi.vtt"
-        output.write_text("WEBVTT\\n", encoding="utf-8")
+        output.write_text("WEBVTT\n", encoding="utf-8")
         return None
 
     monkeypatch.setattr(source, "_run", fake_run)
