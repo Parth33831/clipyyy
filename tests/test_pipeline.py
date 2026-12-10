@@ -510,7 +510,6 @@ def test_campaign_text_overlay_pipeline_rejects_unapproved_font_family(monkeypat
         )
 
 
-
 def test_retry_marks_previous_clips_stale_without_deleting_them(tmp_path, monkeypatch):
     run = db.create_run("file.mp4", pipeline.ClipOptions().model_dump(), status="completed")
     run_root = tmp_path / run["id"]
