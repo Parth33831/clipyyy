@@ -94,7 +94,7 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
-        "WEBVTT\\n\\n00:00:01.000 --> 00:00:03.000\\nयह एक हिंदी वाक्य है।\\n",
+        "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nयह एक हिंदी वाक्य है।\n",
         encoding="utf-8",
     )
 
@@ -114,7 +114,7 @@ def test_transcribe_subtitles_rejects_urdu_script_for_hindi(tmp_path):
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
-        "WEBVTT\\n\\n00:00:01.000 --> 00:00:03.000\\nیہ ایک اردو جملہ ہے اور یہ درست ہے\\n",
+        "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nیہ ایک اردو جملہ ہے اور یہ درست ہے\n",
         encoding="utf-8",
     )
 
