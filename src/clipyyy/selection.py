@@ -275,9 +275,7 @@ def _combined_virality_score(item: dict) -> float:
     return _bounded_score(item.get("overall_score")) or 0.0
 
 
-def _repetition_ratio(
-    text: str, min_chunk: int = 4, max_chunk: int = 30
-) -> float:
+def _repetition_ratio(text: str, min_chunk: int = 4, max_chunk: int = 30) -> float:
     """Measure adjacent repeated speech, not recurring vocabulary across a normal talk."""
     tokens = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
     if len(tokens) < min_chunk * 2:
