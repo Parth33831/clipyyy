@@ -105,3 +105,21 @@ def test_prepare_clips_skips_full_video_intermediate_without_broll(monkeypatch, 
     assert len(result["clips"]) == 1
     assert "speaker_path" not in result["clips"][0]
     assert result["clips"][0]["crop_mode"] == "face"
+
+
+def test_plan_crop_uses_full_frame_fallback_for_long_face_detection_gap(monkeypatch, tmp_path):
+    import clipyyy.reframe as reframe
+
+    face = Face(0.55, 0.2, 0.18, 0.2)
+    monkeypatch.setattr(reframe, "probe", lambda path: (1920, 1080, 60.0))
+    monkeypatch.setattr(
+        reframe,
+        "sample_faces",
+        lambda *args: [(float(i), None if i < 7 else face) for i in range(30)],
+    )
+
+    plan = reframe.plan_crop(tmp_path / "source.mp4", 9 / 16, 0.0, 30.0)
+
+    assert plan["crop_mode"] == "fit"
+    assert plan["crop_boxes"] == []
+    assert "more than 2 seconds" in plan["note"]

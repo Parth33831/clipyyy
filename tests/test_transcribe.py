@@ -120,3 +120,21 @@ def test_transcribe_subtitles_rejects_urdu_script_for_hindi(tmp_path):
 
     with pytest.raises(ValueError, match="Urdu/Arabic script"):
         transcribe_subtitles(path)
+
+
+def test_transcribe_subtitles_deduplicates_overlapping_cue_text(tmp_path):
+    from clipyyy.transcribe import transcribe_subtitles
+
+    path = tmp_path / "source.hi.vtt"
+    path.write_text(
+        "WEBVTT\n\n"
+        "00:00:01.000 --> 00:00:03.000\nयह बहुत सुंदर नाम है\n\n"
+        "00:00:02.500 --> 00:00:04.500\nसुंदर नाम है परजवेरेंस\n",
+        encoding="utf-8",
+    )
+
+    result = transcribe_subtitles(path)
+
+    assert [item["word"] for item in result["words"]] == [
+        "यह", "बहुत", "सुंदर", "नाम", "है", "परजवेरेंस"
+    ]

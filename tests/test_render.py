@@ -998,3 +998,29 @@ def test_campaign_music_beat_markers_are_relative_to_selected_window() -> None:
     assert [marker["time_seconds"] for marker in markers] == [0.0, 2.0]
     assert markers[0]["strength"] == 0.8
     assert markers[1]["energy"] == 0.9
+
+
+def test_render_speaker_only_uses_blurred_full_frame_when_crop_mode_is_fit(monkeypatch, tmp_path):
+    from clipyyy import render
+
+    captured = {}
+    monkeypatch.setattr(render, "probe", lambda path: (1920, 1080, 30.0))
+    monkeypatch.setattr(render, "has_audio", lambda path: False)
+    monkeypatch.setattr(render, "run_ffmpeg", lambda args: captured.update(args=args))
+
+    render.render_speaker_only(
+        tmp_path / "source.mp4",
+        {"start_seconds": 0.0, "end_seconds": 10.0},
+        {"crop_mode": "fit", "crop_boxes": []},
+        tmp_path,
+        tmp_path / "output.mp4",
+        (1080, 1920),
+        None,
+    )
+
+    args = captured["args"]
+    graph = args[args.index("-filter_complex") + 1]
+    assert "boxblur=24:12" in graph
+    assert "force_original_aspect_ratio=decrease" in graph
+    assert "overlay=(W-w)/2:(H-h)/2" in graph
+    assert args[args.index("-map") + 1] == "[vout]"
