@@ -349,42 +349,40 @@ def render_speaker_only(
     width, height = size
     source_width, source_height, _ = probe(source_video)
     aspect = width / height
-    boxes = prepared.get("crop_boxes") or []
-    crop = crop_filter(boxes, source_width, source_height, aspect)
-    filters = [crop, f"scale={width}:{height}", "setsar=1", f"fps={FPS}", "format=yuv420p"]
-    if caption_style:
-        ass_path = work_dir / "captions.ass"
-        if ass_path.exists():
-            filters.append(ass_filter(ass_path))
     duration = float(clip["end_seconds"]) - float(clip["start_seconds"])
-    args = [
-        "-ss",
-        str(clip["start_seconds"]),
-        "-i",
-        str(source_video),
-        "-t",
-        str(duration),
-        "-vf",
-        ",".join(filters),
-        "-map",
-        "0:v:0",
-    ]
+    args = ["-ss", str(clip["start_seconds"]), "-i", str(source_video), "-t", str(duration)]
+    ass_path = work_dir / "captions.ass"
+
+    if prepared.get("crop_mode") == "fit":
+        # Never guess a face position across a long camera cut/no-face interval.
+        # Keep the complete source visible over a blurred vertical background instead.
+        graph = (
+            f"[0:v]split[bgsrc][fgsrc];"
+            f"[bgsrc]scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},boxblur=24:12[bg];"
+            f"[fgsrc]scale={width}:{height}:force_original_aspect_ratio=decrease[fg];"
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,fps={FPS},format=yuv420p[base]"
+        )
+        if caption_style and ass_path.exists():
+            graph += f";[base]{ass_filter(ass_path)}[vout]"
+        else:
+            graph += ";[base]null[vout]"
+        args += ["-filter_complex", graph, "-map", "[vout]"]
+    else:
+        boxes = prepared.get("crop_boxes") or []
+        crop = crop_filter(boxes, source_width, source_height, aspect)
+        filters = [crop, f"scale={width}:{height}", "setsar=1", f"fps={FPS}", "format=yuv420p"]
+        if caption_style and ass_path.exists():
+            filters.append(ass_filter(ass_path))
+        args += ["-vf", ",".join(filters), "-map", "0:v:0"]
+
     if has_audio(source_video):
         args += ["-map", "0:a:0", "-c:a", "aac", "-b:a", "160k"]
         if normalize_audio:
             args += ["-af", AUDIO_NORMALIZATION_FILTER]
     args += [
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "20",
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-        str(output),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output),
     ]
     run_ffmpeg(args)
 
