@@ -426,11 +426,11 @@ def test_repeated_unpunctuated_whisper_loop_is_rejected():
 def test_validate_rejects_repeated_hindi_sentence_loop():
     transcript = {
         "sentences": [
-            {"start": 0.0, "end": 10.0, "text": "यह बहुत सुंदर नाम है। यह बहुत सुंदर नाम है।"}
+            {"start": 0.0, "end": 20.0, "text": "यह बहुत सुंदर नाम है। यह बहुत सुंदर नाम है।"}
         ]
     }
 
-    assert validate_clips([raw(0, 10)], transcript, OPTIONS) == []
+    assert validate_clips([raw(0, 20)], transcript, OPTIONS) == []
 
 
 def test_validate_removes_hashtags_not_grounded_in_spoken_words():
