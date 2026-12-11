@@ -127,9 +127,9 @@ def test_transcribe_subtitles_deduplicates_overlapping_cue_text(tmp_path):
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
-        "WEBVTT\\n\\n"
-        "00:00:01.000 --> 00:00:03.000\\nयह बहुत सुंदर नाम है\\n\\n"
-        "00:00:02.500 --> 00:00:04.500\\nसुंदर नाम है परजवेरेंस\\n",
+        "WEBVTT\n\n"
+        "00:00:01.000 --> 00:00:03.000\nयह बहुत सुंदर नाम है\n\n"
+        "00:00:02.500 --> 00:00:04.500\nसुंदर नाम है परजवेरेंस\n",
         encoding="utf-8",
     )
 
