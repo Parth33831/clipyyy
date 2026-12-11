@@ -421,3 +421,28 @@ def test_repeated_unpunctuated_whisper_loop_is_rejected():
     transcript = {"sentences": [{"start": 0.0, "end": 20.0, "text": "हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ हाँ"}]}
 
     assert validate_clips([raw(0, 20)], transcript, OPTIONS) == []
+
+
+def test_validate_rejects_repeated_hindi_sentence_loop():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "यह बहुत सुंदर नाम है। यह बहुत सुंदर नाम है।"}
+        ]
+    }
+
+    assert validate_clips([raw(0, 10)], transcript, OPTIONS) == []
+
+
+def test_validate_removes_hashtags_not_grounded_in_spoken_words():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "Discipline creates consistent habits every day."},
+            {"start": 10.0, "end": 20.0, "text": "Small habits build lasting progress."},
+        ]
+    }
+    candidate = raw(0, 20, hashtags=["#MyCar", "#discipline"])
+
+    result = validate_clips([candidate], transcript, OPTIONS)
+
+    assert len(result) == 1
+    assert result[0]["hashtags"] == ["#discipline"]
