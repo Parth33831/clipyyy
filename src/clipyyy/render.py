@@ -189,6 +189,14 @@ def render_clip(
                 "-vf",
                 fill_filter(width, height),
             ]
+        elif prepared.get("crop_mode") == "fit":
+            args = [
+                "-ss", str(window["start"]), "-to", str(window["end"]), "-i", str(speaker),
+                "-vf",
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
+                f"setsar=1,fps={FPS},format=yuv420p",
+            ]
         else:
             box = nearest_box(window["start"], prepared["crop_boxes"])
             args = [
