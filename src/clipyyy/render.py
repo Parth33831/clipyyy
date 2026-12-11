@@ -191,7 +191,12 @@ def render_clip(
             ]
         elif prepared.get("crop_mode") == "fit":
             args = [
-                "-ss", str(window["start"]), "-to", str(window["end"]), "-i", str(speaker),
+                "-ss",
+                str(window["start"]),
+                "-to",
+                str(window["end"]),
+                "-i",
+                str(speaker),
                 "-vf",
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
@@ -389,8 +394,17 @@ def render_speaker_only(
         if normalize_audio:
             args += ["-af", AUDIO_NORMALIZATION_FILTER]
     args += [
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        str(output),
     ]
     run_ffmpeg(args)
 
