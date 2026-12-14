@@ -1053,7 +1053,7 @@ def test_broll_speaker_fit_fallback_uses_blurred_background(monkeypatch, tmp_pat
         caption_style=None,
     )
 
-    speaker_segment = commands[1]
+    speaker_segment = " ".join(commands[1])
     assert "-filter_complex" in speaker_segment
     assert "boxblur=24:12" in speaker_segment
     assert "overlay=(W-w)/2:(H-h)/2" in speaker_segment
