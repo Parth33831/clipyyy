@@ -574,9 +574,8 @@ def create_app(start_worker: bool = True) -> FastAPI:
                 quality_status = "pending"
             elif item["status"] == "failed" or item.get("clip_count", 0) == 0:
                 quality_status = "failed"
-            elif (
-                item.get("failed_clip_count", 0)
-                or item.get("clip_count", 0) < int((item.get("options") or {}).get("clip_count", 3))
+            elif item.get("failed_clip_count", 0) or item.get("clip_count", 0) < int(
+                (item.get("options") or {}).get("clip_count", 3)
             ):
                 quality_status = "warning"
             else:
