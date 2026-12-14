@@ -107,6 +107,39 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
     assert result["words"][-1]["end"] == 3.0
 
 
+
+def test_transcribe_subtitles_rejects_repeated_caption_loop(tmp_path):
+    import pytest
+
+    from clipyyy.transcribe import transcribe_subtitles
+
+    path = tmp_path / "source.hi.vtt"
+    path.write_text(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:08.000\n"
+        "आज बात करो आज बात करो आज बात करो\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="repeats three times consecutively"):
+        transcribe_subtitles(path)
+
+
+def test_transcribe_subtitles_keeps_natural_repeated_words(tmp_path):
+    from clipyyy.transcribe import transcribe_subtitles
+
+    path = tmp_path / "source.hi.vtt"
+    path.write_text(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:05.000\n"
+        "हाँ हाँ यह बहुत अच्छा है\n",
+        encoding="utf-8",
+    )
+
+    result = transcribe_subtitles(path)
+
+    assert [item["word"] for item in result["words"]] == ["हाँ", "हाँ", "यह", "बहुत", "अच्छा", "है"]
+
+
+
 def test_transcribe_subtitles_rejects_urdu_script_for_hindi(tmp_path):
     import pytest
 
