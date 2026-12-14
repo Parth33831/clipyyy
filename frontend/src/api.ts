@@ -1,4 +1,5 @@
 export type RunStatus = 'queued' | 'running' | 'completed' | 'failed'
+export type QualityStatus = 'pending' | 'good' | 'warning' | 'failed'
 export type StageStatus = 'pending' | 'running' | 'done' | 'failed'
 export type AspectRatio = '9:16' | '4:5' | '1:1'
 export type CaptionStyle = 'bold' | 'highlight' | 'minimal'
@@ -80,6 +81,18 @@ export interface Run {
   created_at: string
   updated_at: string
   clip_count?: number
+  failed_clip_count?: number
+  quality_status?: QualityStatus
+}
+
+export interface QualitySummary {
+  status: QualityStatus
+  requested_count: number
+  selected_count: number
+  ready_count: number
+  failed_count: number
+  average_score: number | null
+  warnings: string[]
 }
 
 export interface Stage {
@@ -232,6 +245,7 @@ export interface CampaignQualityChecks {
 }
 
 export interface RunDetail extends Run {
+  quality_summary: QualitySummary
   campaign_plan: CampaignPlan | null
   campaign_edits: CampaignEdit[]
   campaign_original_edits: CampaignEdit[]
