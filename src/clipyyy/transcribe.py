@@ -78,6 +78,39 @@ def _vtt_seconds(value: str) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
+
+def group_caption_cues(caption_cues: list[dict], max_words: int = 40, pause_seconds: float = 0.8) -> list[dict]:
+    """Build selection sentences from real subtitle cue boundaries, not estimated word timing."""
+    sentences: list[dict] = []
+    current: list[dict] = []
+    current_word_count = 0
+    for cue in caption_cues:
+        text = str(cue.get("text") or "").strip()
+        try:
+            start, end = float(cue["start"]), float(cue["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not text or start < 0 or end <= start:
+            continue
+        word_count = len(text.split())
+        previous_ends_sentence = bool(current) and current[-1]["text"].rstrip().endswith(SENTENCE_ENDINGS)
+        has_pause = bool(current) and start - float(current[-1]["end"]) >= pause_seconds
+        exceeds_limit = bool(current) and current_word_count + word_count > max_words
+        if previous_ends_sentence or has_pause or exceeds_limit:
+            sentences.append(
+                {"text": " ".join(item["text"] for item in current), "start": current[0]["start"], "end": current[-1]["end"]}
+            )
+            current = []
+            current_word_count = 0
+        current.append({"text": text, "start": start, "end": end})
+        current_word_count += word_count
+    if current:
+        sentences.append(
+            {"text": " ".join(item["text"] for item in current), "start": current[0]["start"], "end": current[-1]["end"]}
+        )
+    return sentences
+
+
 def transcribe_subtitles(subtitle_path: Path) -> dict:
     """Convert downloaded WebVTT captions into timed words for the existing pipeline."""
     content = subtitle_path.read_text(encoding="utf-8-sig", errors="replace")
@@ -151,7 +184,7 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
         "language": "hi",
         "model": "YouTube subtitles",
         "words": words,
-        "sentences": group_sentences(words),
+        "sentences": group_caption_cues(caption_cues),
         "caption_cues": caption_cues,
     }
 
