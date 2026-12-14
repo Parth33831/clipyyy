@@ -69,6 +69,22 @@ def clip_words(transcript: dict, start: float, end: float) -> list[dict]:
     ]
 
 
+def clip_caption_cues(transcript: dict, start: float, end: float) -> list[dict]:
+    """Clip phrase-level source captions without inventing per-word timing."""
+    cues = []
+    for cue in transcript.get("caption_cues", []):
+        cue_start = float(cue["start"])
+        cue_end = float(cue["end"])
+        if cue_end <= start or cue_start >= end:
+            continue
+        cues.append({
+            "text": str(cue["text"]).strip(),
+            "start": max(0.0, round(cue_start - start, 3)),
+            "end": max(0.0, round(min(cue_end, end) - start, 3)),
+        })
+    return [cue for cue in cues if cue["text"] and cue["end"] > cue["start"]]
+
+
 def chunk_words(words: list[dict], style: CaptionStyle) -> list[list[dict]]:
     """Group words into short single-line chunks, breaking early on sentence ends."""
     chunks: list[list[dict]] = []
@@ -99,7 +115,14 @@ def emphasis_index(chunk: list[dict]) -> int | None:
     return index if len(word) >= 5 else None
 
 
-def write_ass(words: list[dict], path: Path, width: int, height: int, style_name: str) -> Path:
+def write_ass(
+    words: list[dict],
+    path: Path,
+    width: int,
+    height: int,
+    style_name: str,
+    caption_cues: list[dict] | None = None,
+) -> Path:
     style = STYLES.get(style_name, STYLES["bold"])
     font_size = round(height * style.size)
     lines = [
@@ -122,6 +145,19 @@ def write_ass(words: list[dict], path: Path, width: int, height: int, style_name
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
+    if caption_cues is not None:
+        for cue in caption_cues:
+            start, end = float(cue["start"]), float(cue["end"])
+            if end - start < 0.02:
+                continue
+            text = _display(str(cue["text"]), style.case)
+            # Keep the provider's actual cue interval; do not fake word timings.
+            lines.append(
+                f"Dialogue: 0,{_ts(start)},{_ts(end)},Default,,0,0,0,,{{\\fad(80,80)}}{_escape(text)}"
+            )
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
     chunks = chunk_words(words, style)
     for n, chunk in enumerate(chunks):
         chunk_end = chunk[-1]["end"] + 0.25
