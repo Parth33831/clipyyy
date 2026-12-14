@@ -44,7 +44,6 @@ def test_ass_helpers():
     assert _ts(3661.257) == "1:01:01.26"
 
 
-
 def test_clip_caption_cues_preserve_phrase_timing_and_clip_boundaries():
     transcript = {
         "caption_cues": [
