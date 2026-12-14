@@ -34,7 +34,6 @@ def test_group_sentences_caps_long_unpunctuated_runs():
     assert [len(sentence["text"].split()) for sentence in sentences] == [40, 5]
 
 
-
 def test_group_caption_cues_uses_original_cue_boundaries_for_selection():
     cues = [
         {"text": "पहला विचार", "start": 1.0, "end": 2.2},
