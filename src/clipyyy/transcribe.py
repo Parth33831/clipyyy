@@ -79,7 +79,9 @@ def _vtt_seconds(value: str) -> float:
 
 
 
-def group_caption_cues(caption_cues: list[dict], max_words: int = 40, pause_seconds: float = 0.8) -> list[dict]:
+def group_caption_cues(
+    caption_cues: list[dict], max_words: int = 40, pause_seconds: float = 0.8
+) -> list[dict]:
     """Build selection sentences from real subtitle cue boundaries, not estimated word timing."""
     sentences: list[dict] = []
     current: list[dict] = []
@@ -98,7 +100,11 @@ def group_caption_cues(caption_cues: list[dict], max_words: int = 40, pause_seco
         exceeds_limit = bool(current) and current_word_count + word_count > max_words
         if previous_ends_sentence or has_pause or exceeds_limit:
             sentences.append(
-                {"text": " ".join(item["text"] for item in current), "start": current[0]["start"], "end": current[-1]["end"]}
+                {
+                    "text": " ".join(item["text"] for item in current),
+                    "start": current[0]["start"],
+                    "end": current[-1]["end"],
+                }
             )
             current = []
             current_word_count = 0
@@ -106,7 +112,11 @@ def group_caption_cues(caption_cues: list[dict], max_words: int = 40, pause_seco
         current_word_count += word_count
     if current:
         sentences.append(
-            {"text": " ".join(item["text"] for item in current), "start": current[0]["start"], "end": current[-1]["end"]}
+            {
+                "text": " ".join(item["text"] for item in current),
+                "start": current[0]["start"],
+                "end": current[-1]["end"],
+            }
         )
     return sentences
 
