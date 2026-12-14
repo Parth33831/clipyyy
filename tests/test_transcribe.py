@@ -107,7 +107,6 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
     assert result["words"][-1]["end"] == 3.0
 
 
-
 def test_transcribe_subtitles_rejects_repeated_caption_loop(tmp_path):
     import pytest
 
@@ -134,7 +133,9 @@ def test_transcribe_subtitles_keeps_natural_repeated_words(tmp_path):
 
     result = transcribe_subtitles(path)
 
-    assert [item["word"] for item in result["words"]] == ["हाँ", "हाँ", "यह", "बहुत", "अच्छा", "है"]
+    assert [item["word"] for item in result["words"]] == [
+        "हाँ", "हाँ", "यह", "बहुत", "अच्छा", "है"
+    ]
 
 
 
