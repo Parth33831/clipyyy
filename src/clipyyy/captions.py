@@ -77,11 +77,13 @@ def clip_caption_cues(transcript: dict, start: float, end: float) -> list[dict]:
         cue_end = float(cue["end"])
         if cue_end <= start or cue_start >= end:
             continue
-        cues.append({
-            "text": str(cue["text"]).strip(),
-            "start": max(0.0, round(cue_start - start, 3)),
-            "end": max(0.0, round(min(cue_end, end) - start, 3)),
-        })
+        cues.append(
+            {
+                "text": str(cue["text"]).strip(),
+                "start": max(0.0, round(cue_start - start, 3)),
+                "end": max(0.0, round(min(cue_end, end) - start, 3)),
+            }
+        )
     return [cue for cue in cues if cue["text"] and cue["end"] > cue["start"]]
 
 
