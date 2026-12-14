@@ -43,8 +43,7 @@ def _validate_render_output(
         raise RuntimeError("Rendered video has no valid video duration")
     if abs(duration - expected_duration) > 1.0:
         raise RuntimeError(
-            f"Rendered video duration {duration:.2f}s does not match "
-            f"the expected {expected_duration:.2f}s"
+            f"Rendered video duration {duration:.2f}s does not match the expected {expected_duration:.2f}s"
         )
     if expect_audio and not has_audio(path):
         raise RuntimeError("Rendered video is missing the source audio track")
