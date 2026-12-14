@@ -11,7 +11,7 @@ from array import array
 from pathlib import Path
 from statistics import median
 
-from clipyyy.captions import ass_filter, clip_words, write_ass
+from clipyyy.captions import ass_filter, clip_caption_cues, clip_words, write_ass
 from clipyyy.filler_words import filler_intervals
 from clipyyy.foreground import create_foreground_mask
 from clipyyy.media import ffmpeg_bin, has_audio, probe, run_ffmpeg
@@ -101,7 +101,19 @@ def render_clips(
             clip_dir.mkdir(parents=True, exist_ok=True)
             words = clip_words(transcript, clip["start_seconds"], clip["end_seconds"])
             if add_captions and words:
-                write_ass(words, clip_dir / "captions.ass", width, height, options["caption_style"])
+                source_cues = (
+                    clip_caption_cues(transcript, clip["start_seconds"], clip["end_seconds"])
+                    if transcript.get("caption_cues")
+                    else None
+                )
+                write_ass(
+                    words,
+                    clip_dir / "captions.ass",
+                    width,
+                    height,
+                    options["caption_style"],
+                    caption_cues=source_cues,
+                )
             render_clip(
                 source_video=Path(source["video_path"]),
                 clip=clip,
