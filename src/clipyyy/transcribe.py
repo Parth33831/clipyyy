@@ -121,6 +121,10 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
         if end > start and tokens:
             # Keep real phrase boundaries for captions. Character length is not
             # pronunciation, so estimated word timings must not be presented as exact.
+            if caption_cues and caption_cues[-1]["start"] < start < caption_cues[-1]["end"]:
+                # Rolling YouTube cues may overlap. End the previous phrase when
+                # the replacement cue begins so two captions never draw together.
+                caption_cues[-1]["end"] = round(start, 3)
             caption_cues.append({"text": " ".join(tokens), "start": round(start, 3), "end": round(end, 3)})
             weights = [max(1, len(token)) for token in tokens]
             total = sum(weights)
