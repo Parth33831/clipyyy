@@ -1058,3 +1058,44 @@ def test_broll_speaker_fit_fallback_uses_blurred_background(monkeypatch, tmp_pat
     assert "boxblur=24:12" in speaker_segment
     assert "overlay=(W-w)/2:(H-h)/2" in speaker_segment
     assert "color=black" not in speaker_segment
+
+
+def test_render_output_validation_rejects_wrong_dimensions(tmp_path, monkeypatch):
+    from clipyyy import render
+
+    output = tmp_path / "wrong-size.mp4"
+    output.write_bytes(b"x" * 2048)
+    monkeypatch.setattr(render, "probe", lambda path: (720, 1280, 10.0))
+
+    with pytest.raises(RuntimeError, match="unexpected dimensions"):
+        render._validate_render_output(output, (1080, 1920), 10.0, False)
+
+
+def test_render_output_validation_rejects_unexpected_duration(tmp_path, monkeypatch):
+    from clipyyy import render
+
+    output = tmp_path / "wrong-duration.mp4"
+    output.write_bytes(b"x" * 2048)
+    monkeypatch.setattr(render, "probe", lambda path: (1080, 1920, 7.0))
+
+    with pytest.raises(RuntimeError, match="does not match"):
+        render._validate_render_output(output, (1080, 1920), 10.0, False)
+
+
+def test_render_output_validation_requires_source_audio_when_expected(tmp_path, monkeypatch):
+    from clipyyy import render
+
+    output = tmp_path / "silent.mp4"
+    output.write_bytes(b"x" * 2048)
+    monkeypatch.setattr(render, "probe", lambda path: (1080, 1920, 10.0))
+    monkeypatch.setattr(render, "has_audio", lambda path: False)
+
+    with pytest.raises(RuntimeError, match="missing the source audio"):
+        render._validate_render_output(output, (1080, 1920), 10.0, True)
+
+
+def test_render_output_validation_rejects_missing_file(tmp_path):
+    from clipyyy import render
+
+    with pytest.raises(RuntimeError, match="missing or unexpectedly small"):
+        render._validate_render_output(tmp_path / "missing.mp4", (1080, 1920), 10.0, False)
