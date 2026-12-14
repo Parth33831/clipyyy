@@ -137,3 +137,7 @@ def test_transcribe_subtitles_deduplicates_overlapping_cue_text(tmp_path):
     result = transcribe_subtitles(path)
 
     assert [item["word"] for item in result["words"]] == ["यह", "बहुत", "सुंदर", "नाम", "है", "परजवेरेंस"]
+    assert result["caption_cues"] == [
+        {"text": "यह बहुत सुंदर नाम है", "start": 1.0, "end": 2.5},
+        {"text": "परजवेरेंस", "start": 2.5, "end": 4.5},
+    ]
