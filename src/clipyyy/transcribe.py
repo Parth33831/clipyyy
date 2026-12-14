@@ -82,6 +82,7 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
     """Convert downloaded WebVTT captions into timed words for the existing pipeline."""
     content = subtitle_path.read_text(encoding="utf-8-sig", errors="replace")
     words: list[dict] = []
+    caption_cues: list[dict] = []
     lines = content.replace("\r", "").splitlines()
     index = 0
     previous_cue_tokens: list[str] = []
@@ -118,8 +119,9 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
                     tokens = tokens[overlap:]
                     break
         if end > start and tokens:
-            # VTT supplies phrase-level timing. Spread words proportionally by
-            # character count so downstream word-highlighting has stable timings.
+            # Keep real phrase boundaries for captions. Character length is not
+            # pronunciation, so estimated word timings must not be presented as exact.
+            caption_cues.append({"text": " ".join(tokens), "start": round(start, 3), "end": round(end, 3)})
             weights = [max(1, len(token)) for token in tokens]
             total = sum(weights)
             cursor = start
@@ -146,6 +148,7 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
         "model": "YouTube subtitles",
         "words": words,
         "sentences": group_sentences(words),
+        "caption_cues": caption_cues,
     }
 
 
