@@ -190,6 +190,15 @@ def render_clip(
                 fill_filter(width, height),
             ]
         elif prepared.get("crop_mode") == "fit":
+            # Match the speaker-only fallback: preserve the full source over a
+            # blurred fill instead of introducing black bars in B-roll timelines.
+            graph = (
+                f"[0:v]split[bgsrc][fgsrc];"
+                f"[bgsrc]scale={width}:{height}:force_original_aspect_ratio=increase,"
+                f"crop={width}:{height},boxblur=24:12[bg];"
+                f"[fgsrc]scale={width}:{height}:force_original_aspect_ratio=decrease[fg];"
+                f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,fps={FPS},format=yuv420p[vout]"
+            )
             args = [
                 "-ss",
                 str(window["start"]),
@@ -197,10 +206,10 @@ def render_clip(
                 str(window["end"]),
                 "-i",
                 str(speaker),
-                "-vf",
-                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
-                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
-                f"setsar=1,fps={FPS},format=yuv420p",
+                "-filter_complex",
+                graph,
+                "-map",
+                "[vout]",
             ]
         else:
             box = nearest_box(window["start"], prepared["crop_boxes"])
