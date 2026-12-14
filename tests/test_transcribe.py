@@ -44,7 +44,7 @@ def test_group_caption_cues_uses_original_cue_boundaries_for_selection():
     sentences = group_caption_cues(cues)
 
     assert sentences == [
-        {"text": "पहला विचार आगे जारी है", "start": 1.0, "end": 3.8},
+        {"text": "पहला विचार आगे जारी है।", "start": 1.0, "end": 3.8},
         {"text": "दूसरा विचार।", "start": 3.9, "end": 5.1},
     ]
 
