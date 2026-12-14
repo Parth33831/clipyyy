@@ -136,7 +136,6 @@ def test_transcribe_subtitles_keeps_natural_repeated_words(tmp_path):
     assert [item["word"] for item in result["words"]] == ["हाँ", "हाँ", "यह", "बहुत", "अच्छा", "है"]
 
 
-
 def test_transcribe_subtitles_rejects_urdu_script_for_hindi(tmp_path):
     import pytest
 
