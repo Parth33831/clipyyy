@@ -84,6 +84,8 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
     words: list[dict] = []
     lines = content.replace("\r", "").splitlines()
     index = 0
+    previous_cue_tokens: list[str] = []
+    previous_cue_end = -1.0
     timing = re.compile(
         r"(?P<start>(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+"
         r"(?P<end>(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3})"
@@ -105,6 +107,16 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
             index += 1
         text = " ".join(cue_lines).strip()
         tokens = text.split()
+        original_tokens = tokens[:]
+        # YouTube rolling captions can repeat the tail of one cue at the start of
+        # the next. Remove only a suffix/prefix overlap when cue times overlap;
+        # preserve genuine repeated words in non-overlapping speech.
+        if tokens and previous_cue_tokens and start <= previous_cue_end + 0.12:
+            max_overlap = min(12, len(previous_cue_tokens), len(tokens))
+            for overlap in range(max_overlap, 0, -1):
+                if previous_cue_tokens[-overlap:] == tokens[:overlap]:
+                    tokens = tokens[overlap:]
+                    break
         if end > start and tokens:
             # VTT supplies phrase-level timing. Spread words proportionally by
             # character count so downstream word-highlighting has stable timings.
@@ -121,6 +133,9 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
                     }
                 )
                 cursor = token_end
+        if original_tokens:
+            previous_cue_tokens = original_tokens
+            previous_cue_end = end
         index += 1
     if not words:
         raise ValueError("The downloaded Hindi subtitle file contained no usable captions.")

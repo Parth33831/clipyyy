@@ -88,6 +88,11 @@ def plan_crop(
     if not samples:
         return center_plan(width, height, aspect, "face detector unavailable")
     tracked = [(t, f) for t, f in samples if f is not None]
+    # A later camera shot can contain a face even when the opening shot does not.
+    # Reusing that later face crop for the earlier frames cuts the speaker off.
+    # Prefer a full-frame blurred-background layout when detection has a sustained gap.
+    if has_long_missing_run(samples, max_missing_seconds=2.0):
+        return {"crop_mode": "fit", "crop_boxes": [], "note": "face tracking lost for more than 2 seconds"}
     if len(tracked) / len(samples) < MIN_FACE_RATIO:
         return center_plan(width, height, aspect, f"faces found in {len(tracked)}/{len(samples)} frames")
     centers = smooth([((f.x + f.width / 2) * width, (f.y + f.height / 2) * height) for _, f in tracked])
@@ -96,6 +101,21 @@ def plan_crop(
         for (t, f), (cx, cy) in zip(tracked, centers, strict=True)
     ]
     return {"crop_mode": "face", "crop_boxes": boxes, "note": None}
+
+
+def has_long_missing_run(samples: list[tuple[float, Face | None]], max_missing_seconds: float) -> bool:
+    """Return True when face detection is absent for a sustained interval."""
+    missing_times = [time for time, face in samples if face is None]
+    if not missing_times:
+        return False
+    run_start = previous = missing_times[0]
+    for timestamp in missing_times[1:]:
+        if timestamp - previous > 1.5:
+            if previous - run_start + 1.0 > max_missing_seconds:
+                return True
+            run_start = timestamp
+        previous = timestamp
+    return previous - run_start + 1.0 > max_missing_seconds
 
 
 def center_plan(width: int, height: int, aspect: float, note: str | None) -> dict:

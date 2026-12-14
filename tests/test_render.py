@@ -998,3 +998,63 @@ def test_campaign_music_beat_markers_are_relative_to_selected_window() -> None:
     assert [marker["time_seconds"] for marker in markers] == [0.0, 2.0]
     assert markers[0]["strength"] == 0.8
     assert markers[1]["energy"] == 0.9
+
+
+def test_render_speaker_only_uses_blurred_full_frame_when_crop_mode_is_fit(monkeypatch, tmp_path):
+    from clipyyy import render
+
+    captured = {}
+    monkeypatch.setattr(render, "probe", lambda path: (1920, 1080, 30.0))
+    monkeypatch.setattr(render, "has_audio", lambda path: False)
+    monkeypatch.setattr(render, "run_ffmpeg", lambda args: captured.update(args=args))
+
+    render.render_speaker_only(
+        tmp_path / "source.mp4",
+        {"start_seconds": 0.0, "end_seconds": 10.0},
+        {"crop_mode": "fit", "crop_boxes": []},
+        tmp_path,
+        tmp_path / "output.mp4",
+        (1080, 1920),
+        None,
+    )
+
+    args = captured["args"]
+    graph = args[args.index("-filter_complex") + 1]
+    assert "boxblur=24:12" in graph
+    assert "force_original_aspect_ratio=decrease" in graph
+    assert "overlay=(W-w)/2:(H-h)/2" in graph
+    assert args[args.index("-map") + 1] == "[vout]"
+
+
+def test_broll_speaker_fit_fallback_uses_blurred_background(monkeypatch, tmp_path):
+    import clipyyy.render as render
+
+    commands = []
+    monkeypatch.setattr(render, "run_ffmpeg", lambda args: commands.append(args))
+    monkeypatch.setattr(render, "has_audio", lambda path: False)
+
+    speaker = tmp_path / "speaker.mp4"
+    broll = tmp_path / "broll.mp4"
+    render.render_clip(
+        source_video=tmp_path / "source.mp4",
+        clip={
+            "start_seconds": 0.0,
+            "end_seconds": 8.0,
+            "windows": [
+                {"index": 0, "type": "broll", "broll_path": str(broll), "duration": 3.0},
+                {"index": 1, "type": "speaker", "start": 3.0, "end": 8.0},
+            ],
+        },
+        prepared={"speaker_path": str(speaker), "crop_mode": "fit", "crop_boxes": []},
+        words=[],
+        work_dir=tmp_path / "work",
+        output=tmp_path / "output.mp4",
+        size=(1080, 1920),
+        caption_style=None,
+    )
+
+    speaker_segment = " ".join(commands[1])
+    assert "-filter_complex" in speaker_segment
+    assert "boxblur=24:12" in speaker_segment
+    assert "overlay=(W-w)/2:(H-h)/2" in speaker_segment
+    assert "color=black" not in speaker_segment

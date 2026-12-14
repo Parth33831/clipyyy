@@ -289,7 +289,7 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
         return 0.0
 
     sentence_tokens = [
-        tuple(re.findall(r"\w+", part.casefold(), flags=re.UNICODE)) for part in re.split(r"[.!?؟۔]+", text)
+        tuple(re.findall(r"\w+", part.casefold(), flags=re.UNICODE)) for part in re.split(r"[.!?؟۔।]+", text)
     ]
     sentence_tokens = [part for part in sentence_tokens if len(part) >= 3]
     counts: dict[tuple[str, ...], int] = {}
@@ -309,7 +309,7 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
             while tokens[cursor : cursor + width] == pattern:
                 repeats += 1
                 cursor += width
-            if repeats >= 3:
+            if repeats >= (2 if width >= 3 else 3):
                 loop_words = max(loop_words, repeats * width)
                 index = cursor
             else:
@@ -416,6 +416,9 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
         title = str(item.get("title", "")).strip()
         post_title = str(item.get("post_title", "")).strip()
         hashtags, caption = clean_hashtags(item.get("hashtags"), str(item.get("caption", "")))
+        # A hashtag must contain words actually present in the selected speech.
+        # Never publish unrelated model guesses such as #MyCar on an interview clip.
+        hashtags = [tag for tag in hashtags if _metadata_overlap(tag.lstrip("#"), clip_transcript) >= 0.5]
         # Small local models can invent a story in the posting copy. Replace copy that
         # is not lexically supported by the selected speech with extractive text.
         if _metadata_overlap(title, clip_transcript) < 0.35:
