@@ -1024,3 +1024,37 @@ def test_render_speaker_only_uses_blurred_full_frame_when_crop_mode_is_fit(monke
     assert "force_original_aspect_ratio=decrease" in graph
     assert "overlay=(W-w)/2:(H-h)/2" in graph
     assert args[args.index("-map") + 1] == "[vout]"
+
+
+def test_broll_speaker_fit_fallback_uses_blurred_background(monkeypatch, tmp_path):
+    import clipyyy.render as render
+
+    commands = []
+    monkeypatch.setattr(render, "run_ffmpeg", lambda args: commands.append(args))
+    monkeypatch.setattr(render, "has_audio", lambda path: False)
+
+    speaker = tmp_path / "speaker.mp4"
+    broll = tmp_path / "broll.mp4"
+    render.render_clip(
+        source_video=tmp_path / "source.mp4",
+        clip={
+            "start_seconds": 0.0,
+            "end_seconds": 8.0,
+            "windows": [
+                {"index": 0, "type": "broll", "broll_path": str(broll), "duration": 3.0},
+                {"index": 1, "type": "speaker", "start": 3.0, "end": 8.0},
+            ],
+        },
+        prepared={"speaker_path": str(speaker), "crop_mode": "fit", "crop_boxes": []},
+        words=[],
+        work_dir=tmp_path / "work",
+        output=tmp_path / "output.mp4",
+        size=(1080, 1920),
+        caption_style=None,
+    )
+
+    speaker_segment = commands[1]
+    assert "-filter_complex" in speaker_segment
+    assert "boxblur=24:12" in speaker_segment
+    assert "overlay=(W-w)/2:(H-h)/2" in speaker_segment
+    assert "color=black" not in speaker_segment
