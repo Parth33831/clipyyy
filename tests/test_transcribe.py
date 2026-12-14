@@ -115,8 +115,7 @@ def test_transcribe_subtitles_rejects_repeated_caption_loop(tmp_path):
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
-        "WEBVTT\n\n00:00:01.000 --> 00:00:08.000\n"
-        "आज बात करो आज बात करो आज बात करो\n",
+        "WEBVTT\n\n00:00:01.000 --> 00:00:08.000\nआज बात करो आज बात करो आज बात करो\n",
         encoding="utf-8",
     )
 
@@ -129,8 +128,7 @@ def test_transcribe_subtitles_keeps_natural_repeated_words(tmp_path):
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
-        "WEBVTT\n\n00:00:01.000 --> 00:00:05.000\n"
-        "हाँ हाँ यह बहुत अच्छा है\n",
+        "WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nहाँ हाँ यह बहुत अच्छा है\n",
         encoding="utf-8",
     )
 
