@@ -78,7 +78,6 @@ def _vtt_seconds(value: str) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
-
 def group_caption_cues(
     caption_cues: list[dict], max_words: int = 40, pause_seconds: float = 0.8
 ) -> list[dict]:
