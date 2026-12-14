@@ -105,6 +105,7 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
     assert [item["word"] for item in result["words"]] == ["यह", "एक", "हिंदी", "वाक्य", "है।"]
     assert result["words"][0]["start"] == 1.0
     assert result["words"][-1]["end"] == 3.0
+    assert result["caption_cues"] == [{"text": "यह एक हिंदी वाक्य है।", "start": 1.0, "end": 3.0}]
 
 
 def test_transcribe_subtitles_rejects_urdu_script_for_hindi(tmp_path):
@@ -136,3 +137,7 @@ def test_transcribe_subtitles_deduplicates_overlapping_cue_text(tmp_path):
     result = transcribe_subtitles(path)
 
     assert [item["word"] for item in result["words"]] == ["यह", "बहुत", "सुंदर", "नाम", "है", "परजवेरेंस"]
+    assert result["caption_cues"] == [
+        {"text": "यह बहुत सुंदर नाम है", "start": 1.0, "end": 2.5},
+        {"text": "परजवेरेंस", "start": 2.5, "end": 4.5},
+    ]
