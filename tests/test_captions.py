@@ -1,4 +1,13 @@
-from clipyyy.captions import STYLES, _ass_color, _ts, chunk_words, clip_caption_cues, clip_words, emphasis_index, write_ass
+from clipyyy.captions import (
+    STYLES,
+    _ass_color,
+    _ts,
+    chunk_words,
+    clip_caption_cues,
+    clip_words,
+    emphasis_index,
+    write_ass,
+)
 
 
 def test_clip_words_are_rebased(transcript):
@@ -66,4 +75,4 @@ def test_write_ass_uses_phrase_cue_boundaries_instead_of_word_estimates(tmp_path
 
     assert len(events) == 1
     assert ",0:00:01.25,0:00:02.75," in events[0]
-    assert "यह एक पूरा वाक्य है。" in events[0]
+    assert "यह एक पूरा वाक्य है।" in events[0]
