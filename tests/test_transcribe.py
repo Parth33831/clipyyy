@@ -37,7 +37,7 @@ def test_group_sentences_caps_long_unpunctuated_runs():
 def test_group_caption_cues_uses_original_cue_boundaries_for_selection():
     cues = [
         {"text": "पहला विचार", "start": 1.0, "end": 2.2},
-        {"text": "आगे जारी है", "start": 2.25, "end": 3.8},
+        {"text": "आगे जारी है।", "start": 2.25, "end": 3.8},
         {"text": "दूसरा विचार।", "start": 3.9, "end": 5.1},
     ]
 
