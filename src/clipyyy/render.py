@@ -50,8 +50,6 @@ def _validate_render_output(
     return width, height, duration
 
 
-
-
 def render_lyrics_behind_subject(
     video_path: Path,
     overlay_path: Path,
