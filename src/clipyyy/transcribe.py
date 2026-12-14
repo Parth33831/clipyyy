@@ -78,6 +78,32 @@ def _vtt_seconds(value: str) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
+def _subtitle_quality_issue(words: list[dict]) -> str | None:
+    """Reject clearly unusable subtitle tracks before they influence clip selection."""
+    if len(words) < 5:
+        return "fewer than five usable words"
+
+    tokens = [
+        re.sub(r"[^\w]", "", str(item.get("word", "")).casefold(), flags=re.UNICODE)
+        for item in words
+    ]
+    tokens = [token for token in tokens if token]
+    if len(tokens) < 5:
+        return "fewer than five readable words"
+
+    # Catch obvious rolling-caption loops, not ordinary repeated vocabulary.
+    for width in range(2, min(7, len(tokens) // 3 + 1)):
+        for index in range(len(tokens) - width * 3 + 1):
+            phrase = tokens[index : index + width]
+            if (
+                tokens[index + width : index + width * 2] == phrase
+                and tokens[index + width * 2 : index + width * 3] == phrase
+            ):
+                return "the same phrase repeats three times consecutively"
+
+    return None
+
+
 def transcribe_subtitles(subtitle_path: Path) -> dict:
     """Convert downloaded WebVTT captions into timed words for the existing pipeline."""
     content = subtitle_path.read_text(encoding="utf-8-sig", errors="replace")
@@ -137,8 +163,11 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
             previous_cue_tokens = original_tokens
             previous_cue_end = end
         index += 1
-    if not words:
-        raise ValueError("The downloaded Hindi subtitle file contained no usable captions.")
+    quality_issue = _subtitle_quality_issue(words)
+    if quality_issue:
+        raise ValueError(
+            f"The downloaded Hindi subtitles were unusable: {quality_issue}."
+        )
     if _hindi_script_mismatch(words, "hi"):
         raise ValueError("The downloaded Hindi subtitles use Urdu/Arabic script, not Devanagari.")
     return {
