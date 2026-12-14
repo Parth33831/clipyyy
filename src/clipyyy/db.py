@@ -161,7 +161,8 @@ def list_runs(limit: int = 200) -> list[dict[str, Any]]:
         rows = conn.execute(
             "SELECT r.*, "
             "(SELECT COUNT(*) FROM clips c WHERE c.run_id = r.id AND c.status = 'ready') AS clip_count, "
-            "(SELECT COUNT(*) FROM clips c WHERE c.run_id = r.id AND c.status = 'failed') AS failed_clip_count "
+            "(SELECT COUNT(*) FROM clips c WHERE c.run_id = r.id AND c.status = 'failed') "
+            "AS failed_clip_count "
             "FROM runs r ORDER BY created_at DESC LIMIT ?",
             (limit,),
         ).fetchall()
