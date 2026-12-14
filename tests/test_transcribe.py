@@ -1,5 +1,5 @@
 import clipyyy.transcribe as transcription
-from clipyyy.transcribe import _hindi_script_mismatch, group_sentences
+from clipyyy.transcribe import _hindi_script_mismatch, group_caption_cues, group_sentences
 
 
 def test_group_sentences_splits_at_natural_pauses_without_punctuation():
@@ -32,6 +32,31 @@ def test_group_sentences_caps_long_unpunctuated_runs():
     sentences = group_sentences(words)
 
     assert [len(sentence["text"].split()) for sentence in sentences] == [40, 5]
+
+
+
+def test_group_caption_cues_uses_original_cue_boundaries_for_selection():
+    cues = [
+        {"text": "पहला विचार", "start": 1.0, "end": 2.2},
+        {"text": "आगे जारी है", "start": 2.25, "end": 3.8},
+        {"text": "दूसरा विचार।", "start": 3.9, "end": 5.1},
+    ]
+
+    sentences = group_caption_cues(cues)
+
+    assert sentences == [
+        {"text": "पहला विचार आगे जारी है", "start": 1.0, "end": 3.8},
+        {"text": "दूसरा विचार।", "start": 3.9, "end": 5.1},
+    ]
+
+
+def test_group_caption_cues_splits_on_real_pause():
+    cues = [
+        {"text": "पहला भाग", "start": 1.0, "end": 2.0},
+        {"text": "दूसरा भाग", "start": 3.0, "end": 4.0},
+    ]
+
+    assert [item["start"] for item in group_caption_cues(cues)] == [1.0, 3.0]
 
 
 def test_hindi_transcription_detects_urdu_script_mismatch():
