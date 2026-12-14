@@ -959,7 +959,11 @@ def _quality_summary(run: dict, clips: list[dict], selection_data: dict, render_
         )
     if failed_count:
         warnings.append(f"{failed_count} clip(s) failed during rendering.")
-    if run.get("status") == "completed" and ready_count < requested_count and selected_count >= requested_count:
+    if (
+        run.get("status") == "completed"
+        and ready_count < requested_count
+        and selected_count >= requested_count
+    ):
         warnings.append(f"Only {ready_count} of {requested_count} requested clips are ready to use.")
     if run.get("status") == "completed" and ready_count == 0:
         warnings.append("The run completed without a usable rendered clip.")
