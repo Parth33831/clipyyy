@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +16,8 @@ from typing import Any, Protocol
 import httpx
 
 from clipyyy.config import get_setting
+
+logger = logging.getLogger(__name__)
 
 
 class LLMError(RuntimeError):
@@ -138,11 +141,21 @@ class OpenAICompatibleLLM:
                 "json_schema": {"name": name, "strict": True, "schema": schema},
             },
         }
-        response = self._post_with_model_fallback(body)
-        if response.status_code == 400 and "response_format" in response.text:
-            # Some local models reject schema mode; the prompt still explicitly requests JSON.
-            body.pop("response_format")
-            response = self._post(body)
+        started = time.perf_counter()
+        try:
+            response = self._post_with_model_fallback(body)
+            if response.status_code == 400 and "response_format" in response.text:
+                # Some local models reject schema mode; the prompt still explicitly requests JSON.
+                body.pop("response_format")
+                response = self._post(body)
+        finally:
+            logger.info(
+                "LLM request finished: provider=%s model=%s elapsed=%.1fs prompt_chars=%d",
+                self.provider.name,
+                self.model,
+                time.perf_counter() - started,
+                len(system) + len(user),
+            )
         if response.status_code >= 400:
             raise LLMError(f"{self.provider.name} error {response.status_code}: {response.text[:500]}")
 
