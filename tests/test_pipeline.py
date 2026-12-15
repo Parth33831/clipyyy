@@ -42,6 +42,28 @@ def test_failed_run_resumes_from_failed_stage(monkeypatch):
     assert calls[5:] == ["plan", "render"]
 
 
+def test_run_next_marks_unhandled_worker_crashes_as_failed(monkeypatch):
+    run = db.create_run("file.mp4", pipeline.ClipOptions().model_dump())
+
+    def crash_during_transcribe(claimed_run):
+        db.update_run(claimed_run["id"], current_stage="transcribe")
+        db.set_stage(claimed_run["id"], "transcribe", "running")
+        raise RuntimeError("cached transcript JSON is invalid")
+
+    monkeypatch.setattr(pipeline, "execute", crash_during_transcribe)
+
+    assert pipeline.run_next() == run["id"]
+
+    failed = db.get_run(run["id"])
+    assert failed["status"] == "failed"
+    assert failed["current_stage"] is None
+    assert failed["claimed_by"] is None
+    assert failed["error"] == "transcribe: cached transcript JSON is invalid"
+    stage = {item["name"]: item for item in db.list_stages(run["id"])}["transcribe"]
+    assert stage["status"] == "failed"
+    assert stage["error"] == "cached transcript JSON is invalid"
+
+
 def test_options_validation():
     import pytest
 
