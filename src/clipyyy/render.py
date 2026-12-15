@@ -32,6 +32,8 @@ def _validate_render_output(
     """Reject incomplete or structurally invalid MP4s before marking them ready."""
     if not path.is_file() or path.stat().st_size < 1024:
         raise RuntimeError("Rendered video is missing or unexpectedly small")
+    if not math.isfinite(expected_duration) or expected_duration <= 0:
+        raise RuntimeError("Expected render duration must be a finite positive number")
 
     width, height, duration = probe(path)
     if (width, height) != expected_size:
