@@ -75,10 +75,17 @@ export function NewRunPage() {
   const defaultModel = settings.data?.find((s) => s.key === 'llm_model')?.value
   const set = <K extends keyof ClipOptions>(key: K, value: ClipOptions[K]) => setOptions((o) => ({ ...o, [key]: value }))
 
-  const urls = text
-    .split(/\s+/)
-    .map((s) => s.trim())
-    .filter((s) => /^https?:\/\//.test(s))
+  const sourceTokens = text.split(/\s+/).map((s) => s.trim()).filter(Boolean)
+  const isHttpUrl = (value: string) => {
+    try {
+      const url = new URL(value)
+      return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname)
+    } catch {
+      return false
+    }
+  }
+  const urls = sourceTokens.filter(isHttpUrl)
+  const invalidSources = sourceTokens.filter((source) => !isHttpUrl(source))
   const count = urls.length + files.length
 
   const submit = useMutation({
@@ -248,6 +255,16 @@ export function NewRunPage() {
               className="resize-none bg-transparent px-6 pt-4 font-mono text-[15px] leading-relaxed text-white outline-none placeholder:text-white/30"
             />
 
+            {invalidSources.length > 0 && (
+              <p role="alert" className="px-6 pt-3 text-xs text-red-300">
+                {invalidSources.length} invalid link{invalidSources.length === 1 ? '' : 's'} detected. Each source must be a complete http:// or https:// video URL.
+              </p>
+            )}
+            {count > (options.campaign_mode ? 6 : 50) && (
+              <p role="alert" className="px-6 pt-3 text-xs text-red-300">
+                {options.campaign_mode ? 'Campaigns support up to 6 source videos.' : 'A batch supports up to 50 source videos.'}
+              </p>
+            )}
             <div className="px-6 pt-4">
               <button
                 type="button"
@@ -296,7 +313,7 @@ export function NewRunPage() {
                 variant="acid"
                 size="lg"
                 className="ml-auto disabled:!bg-ink-3 disabled:!text-white/35 disabled:!opacity-100"
-                disabled={count === 0 || !!needsLocalAi || blockers.length > 0 || (options.campaign_mode && (count > 6 || (!options.campaign_brief.trim() && !options.campaign_url.trim())))}
+                disabled={count === 0 || invalidSources.length > 0 || count > (options.campaign_mode ? 6 : 50) || !!needsLocalAi || blockers.length > 0 || (options.campaign_mode && (!options.campaign_brief.trim() && !options.campaign_url.trim()))}
                 loading={submit.isPending}
                 onClick={() => submit.mutate()}
               >

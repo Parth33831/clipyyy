@@ -59,6 +59,12 @@ def test_run_lifecycle(client):
     assert client.get(f"/api/runs/{run['id']}").status_code == 404
 
 
+def test_empty_sources_rejected_after_blank_entries_are_filtered(client):
+    response = client.post("/api/runs", json={"sources": [" ", "\t"]})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Add at least one video URL or upload a video before starting a run."
+
+
 def test_invalid_options_rejected(client):
     r = client.post("/api/runs", json={"sources": ["x"], "options": {"min_seconds": 50, "max_seconds": 51}})
     assert r.status_code == 422
