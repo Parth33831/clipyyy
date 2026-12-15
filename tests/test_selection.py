@@ -138,10 +138,12 @@ class FakeLLM:
         self.responses = list(responses)
         self.calls = 0
         self.prompts = []
+        self.schemas = []
 
     def complete_json(self, system, user, schema, name):
         self.calls += 1
         self.prompts.append((system, user))
+        self.schemas.append(schema)
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -458,7 +460,8 @@ def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
     )
 
     assert llm.calls == 1
-    assert "post_title" not in llm.prompts[0][0]
+    assert "Return up to 1 distinct non-overlapping clips" in llm.prompts[0][0]
+    assert "post_title" not in str(llm.schemas[0])
     assert result["clips"][0]["title"]
     assert result["clips"][0]["post_title"]
     assert result["clips"][0]["caption"]
@@ -478,3 +481,4 @@ def test_local_campaign_selection_keeps_campaign_requirements(transcript):
 
     assert len(result["clips"]) == 1
     assert "CAMPAIGN REQUIREMENTS (highest priority)" in llm.prompts[0][0]
+    assert "post_title" in str(llm.schemas[0])
