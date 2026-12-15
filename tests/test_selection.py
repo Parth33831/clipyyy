@@ -188,7 +188,7 @@ def test_long_transcript_is_analysed_in_multiple_windows():
     assert len(result["clips"]) == 2
     assert result["clips"][0]["start_seconds"] == 1100.0
     assert result["clips"][1]["start_seconds"] == 0.0
-    assert all("Select exactly 2 non-overlapping clips" in system for system, _ in llm.prompts)
+    assert all("Return up to 2 distinct non-overlapping clips" in system for system, _ in llm.prompts)
 
 
 def test_long_local_selection_distributes_candidates_across_windows():
