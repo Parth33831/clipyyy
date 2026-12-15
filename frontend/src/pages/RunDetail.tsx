@@ -4369,15 +4369,17 @@ function CampaignTimeline({
 
 
 function Progress({ run }: { run: RunDetail }) {
-  const activeStage = run.stages.find((stage) => stage.name === run.current_stage)
+  const failedStage = run.stages.find((stage) => stage.status === 'failed')
+  const activeStage = run.stages.find((stage) => stage.name === run.current_stage && stage.status === 'running')
+  const failureMessage = failedStage?.error || run.error
   const stageActivity: Record<string, string> = {
-    download: 'Preparing the source video and audio.',
-    transcribe: 'Converting speech into timestamped text. Time depends on video length, model size and CPU speed.',
-    select: 'Finding useful moments and checking their transcript context.',
-    plan: 'Preparing the edit plan for the selected clips.',
-    broll: 'Looking for and preparing supporting footage.',
-    reframe: 'Analysing framing and keeping the speaker in view.',
-    render: 'Rendering clips, captions and final video files. This is usually one of the heavier stages.',
+    download: 'Getting the source video and checking that the media file is readable.',
+    transcribe: 'Converting speech into timestamped text. This can take time on a local CPU, especially for long videos.',
+    select: 'Finding useful moments and checking that selected sections have enough transcript context.',
+    plan: 'Preparing clip titles, captions and edit details.',
+    broll: 'Preparing supporting footage for the selected clips.',
+    reframe: 'Tracking the speaker and choosing a vertical crop that keeps the subject visible.',
+    render: 'Rendering final clips and captions. This is one of the more CPU-intensive steps.',
   }
   const statusLabel = (status: Stage['status']) => ({
     pending: 'Waiting',
@@ -4417,13 +4419,33 @@ function Progress({ run }: { run: RunDetail }) {
           </li>
         ))}
       </ol>
-      {(run.status === 'queued' || run.error || activeStage) && (
+      {(run.status === 'queued' || activeStage || failureMessage) && (
         <div className="border-t border-line px-5 py-4 text-[13px]">
-          {run.status === 'queued' && <p className="text-muted">Waiting in the queue. Runs are processed one at a time.</p>}
-          {run.status === 'running' && activeStage && (
-            <p className="text-muted">Currently processing: {activeStage.label}. See its stage card above for details.</p>
+          {run.status === 'queued' && (
+            <p className="text-muted">Waiting in the queue. Your video has been accepted and will start when the worker is available.</p>
           )}
-          {run.error && <p role="alert" className="mt-2 break-words font-mono text-[12px] leading-relaxed text-bad">{run.error}</p>}
+          {activeStage && (
+            <div className="flex flex-col gap-1">
+              <p className="font-medium text-ink">Currently: {activeStage.label}</p>
+              <p className="text-muted">{stageActivity[activeStage.name] ?? 'Processing this step.'}</p>
+            </div>
+          )}
+          {failureMessage && (
+            <div className="mt-2 flex flex-col gap-2 rounded-lg border border-bad/30 bg-bad-soft p-3">
+              <p className="font-semibold text-bad">
+                {failedStage ? `The ${failedStage.label.toLowerCase()} step failed.` : 'This run could not be completed.'}
+              </p>
+              <p className="text-ink">
+                {failedStage
+                  ? 'CLIPYYY stopped this run instead of continuing with incomplete output. Review the error details below before retrying.'
+                  : 'CLIPYYY stopped the run and recorded the reason below.'}
+              </p>
+              <details className="text-muted">
+                <summary className="cursor-pointer font-medium">Technical error details</summary>
+                <p className="mt-2 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed">{failureMessage}</p>
+              </details>
+            </div>
+          )}
         </div>
       )}
     </Panel>
