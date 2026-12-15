@@ -1112,9 +1112,7 @@ def test_render_output_validation_accepts_valid_silent_source(tmp_path, monkeypa
 
 
 @pytest.mark.parametrize("expected_duration", [0.0, -1.0, float("nan"), float("inf")])
-def test_render_output_validation_rejects_invalid_expected_duration(
-    tmp_path, monkeypatch, expected_duration
-):
+def test_render_output_validation_rejects_invalid_expected_duration(tmp_path, monkeypatch, expected_duration):
     from clipyyy import render
 
     output = tmp_path / "invalid-expected-duration.mp4"
