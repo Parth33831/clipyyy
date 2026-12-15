@@ -1100,6 +1100,7 @@ def test_render_output_validation_rejects_missing_file(tmp_path):
     with pytest.raises(RuntimeError, match="missing or unexpectedly small"):
         render._validate_render_output(tmp_path / "missing.mp4", (1080, 1920), 10.0, False)
 
+
 def test_render_output_validation_accepts_valid_silent_source(tmp_path, monkeypatch):
     from clipyyy import render
 
