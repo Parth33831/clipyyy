@@ -959,5 +959,21 @@ def run_next() -> str | None:
     run = db.claim_next_run()
     if run is None:
         return None
-    execute(run)
+    try:
+        execute(run)
+    except Exception as exc:
+        # Failures outside execute()'s stage handler (for example, invalid cached
+        # JSON or invalid saved options) must not leave a run stuck as "running".
+        logger.exception("run %s crashed outside its stage handler", run["id"])
+        latest = db.get_run(run["id"]) or run
+        stage = latest.get("current_stage")
+        if stage in STAGE_NAMES:
+            db.set_stage(run["id"], stage, "failed", str(exc))
+        db.update_run(
+            run["id"],
+            status="failed",
+            current_stage=None,
+            error=f"{stage or 'worker'}: {exc}",
+            claimed_by=None,
+        )
     return run["id"]
