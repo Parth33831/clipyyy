@@ -4368,7 +4368,24 @@ function CampaignTimeline({
 }
 
 
+function stageActivity(name: string): string {
+  const descriptions: Record<string, string> = {
+    download: 'Getting the source video and checking that the media file is readable.',
+    transcribe: 'Converting speech into text. This can take time on a local CPU, especially for long videos.',
+    select: 'Finding useful moments and checking that the selected sections have enough transcript context.',
+    plan: 'Preparing clip titles, captions and edit details.',
+    broll: 'Preparing supporting footage for the selected clips.',
+    reframe: 'Tracking the speaker and choosing a vertical crop that keeps the subject visible.',
+    render: 'Rendering the final clips and captions. This is often one of the more CPU-intensive steps.',
+  }
+  return descriptions[name] ?? 'Processing this step.'
+}
+
 function Progress({ run }: { run: RunDetail }) {
+  const failedStage = run.stages.find((stage) => stage.status === 'failed')
+  const activeStage = run.stages.find((stage) => stage.status === 'running')
+  const failureMessage = failedStage?.error || run.error
+
   return (
     <Panel>
       <ol className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4 lg:grid-cols-7">
@@ -4388,16 +4405,45 @@ function Progress({ run }: { run: RunDetail }) {
                 stage.status === 'pending' && 'bg-line',
               )}
             />
+            <span className={cn(
+              'text-[10px] uppercase tracking-wide',
+              stage.status === 'done' && 'text-muted',
+              stage.status === 'running' && 'text-ink',
+              stage.status === 'failed' && 'text-bad',
+              stage.status === 'pending' && 'text-faint',
+            )}>
+              {stage.status === 'done' ? 'Complete' : stage.status === 'running' ? 'In progress' : stage.status === 'failed' ? 'Failed' : 'Waiting'}
+            </span>
           </li>
         ))}
       </ol>
-      {(run.status === 'queued' || run.error || run.current_stage === 'transcribe') && (
+      {(run.status === 'queued' || activeStage || failureMessage) && (
         <div className="border-t border-line px-5 py-4 text-[13px]">
-          {run.status === 'queued' && <p className="text-muted">Waiting in the queue. Runs are processed one at a time.</p>}
-          {run.status === 'running' && run.current_stage === 'transcribe' && (
-            <p className="text-muted">Transcribing locally. Time depends on video length, the Whisper model and your CPU.</p>
+          {run.status === 'queued' && (
+            <p className="text-muted">Waiting in the queue. Your video has been accepted and will start when the worker is available.</p>
           )}
-          {run.error && <p className="font-mono text-[12px] leading-relaxed text-bad">{run.error}</p>}
+          {activeStage && (
+            <div className="flex flex-col gap-1">
+              <p className="font-medium text-ink">Currently: {activeStage.label}</p>
+              <p className="text-muted">{stageActivity(activeStage.name)}</p>
+            </div>
+          )}
+          {failureMessage && (
+            <div className="mt-2 flex flex-col gap-2 rounded-lg border border-bad/30 bg-bad-soft p-3">
+              <p className="font-semibold text-bad">
+                {failedStage ? `The ${failedStage.label.toLowerCase()} step failed.` : 'This run could not be completed.'}
+              </p>
+              <p className="text-ink">
+                {failedStage
+                  ? 'CLIPYYY stopped this run instead of continuing with incomplete output. Review the error details below before retrying.'
+                  : 'CLIPYYY stopped the run and recorded the reason below.'}
+              </p>
+              <details className="text-muted">
+                <summary className="cursor-pointer font-medium">Technical error details</summary>
+                <p className="mt-2 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed">{failureMessage}</p>
+              </details>
+            </div>
+          )}
         </div>
       )}
     </Panel>
