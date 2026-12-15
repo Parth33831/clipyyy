@@ -4369,13 +4369,33 @@ function CampaignTimeline({
 
 
 function Progress({ run }: { run: RunDetail }) {
+  const activeStage = run.stages.find((stage) => stage.name === run.current_stage)
+  const stageActivity: Record<string, string> = {
+    download: 'Preparing the source video and audio.',
+    transcribe: 'Converting speech into timestamped text. Time depends on video length, model size and CPU speed.',
+    select: 'Finding useful moments and checking their transcript context.',
+    plan: 'Preparing the edit plan for the selected clips.',
+    broll: 'Looking for and preparing supporting footage.',
+    reframe: 'Analysing framing and keeping the speaker in view.',
+    render: 'Rendering clips, captions and final video files. This is usually one of the heavier stages.',
+  }
+  const statusLabel = (status: Stage['status']) => ({
+    pending: 'Waiting',
+    running: 'In progress',
+    done: 'Complete',
+    failed: 'Failed',
+  })[status]
+
   return (
     <Panel>
       <ol className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4 lg:grid-cols-7">
         {run.stages.map((stage, i) => (
-          <li key={stage.name} className="flex flex-col gap-3 bg-surface p-4">
+          <li key={stage.name} aria-current={stage.status === 'running' ? 'step' : undefined} className="flex flex-col gap-2 bg-surface p-4">
             <span className="label text-faint">{String(i + 1).padStart(2, '0')}</span>
-            <span className={cn('text-sm font-medium', stage.status === 'pending' && 'text-faint')}>{stage.label}</span>
+            <span className={cn('text-sm font-medium', stage.status === 'pending' && 'text-faint', stage.status === 'failed' && 'text-bad')}>{stage.label}</span>
+            <span className={cn('text-[11px] font-semibold', stage.status === 'done' && 'text-muted', stage.status === 'running' && 'text-ink', stage.status === 'failed' && 'text-bad', stage.status === 'pending' && 'text-faint')}>
+              {statusLabel(stage.status)}
+            </span>
             {stage.duration_seconds != null && stage.status !== 'pending' && (
               <span className="font-mono text-[11px] text-muted">{formatDuration(stage.duration_seconds)}</span>
             )}
@@ -4388,16 +4408,22 @@ function Progress({ run }: { run: RunDetail }) {
                 stage.status === 'pending' && 'bg-line',
               )}
             />
+            {stage.status === 'running' && stageActivity[stage.name] && (
+              <p className="text-[11px] leading-relaxed text-muted">{stageActivity[stage.name]}</p>
+            )}
+            {stage.status === 'failed' && stage.error && (
+              <p role="alert" className="break-words text-[11px] leading-relaxed text-bad">{stage.error}</p>
+            )}
           </li>
         ))}
       </ol>
-      {(run.status === 'queued' || run.error || run.current_stage === 'transcribe') && (
+      {(run.status === 'queued' || run.error || activeStage) && (
         <div className="border-t border-line px-5 py-4 text-[13px]">
           {run.status === 'queued' && <p className="text-muted">Waiting in the queue. Runs are processed one at a time.</p>}
-          {run.status === 'running' && run.current_stage === 'transcribe' && (
-            <p className="text-muted">Transcribing locally. Time depends on video length, the Whisper model and your CPU.</p>
+          {run.status === 'running' && activeStage && (
+            <p className="text-muted">Currently: {activeStage.label}. {stageActivity[activeStage.name] ?? 'This stage is processing your video.'}</p>
           )}
-          {run.error && <p className="font-mono text-[12px] leading-relaxed text-bad">{run.error}</p>}
+          {run.error && <p role="alert" className="mt-2 break-words font-mono text-[12px] leading-relaxed text-bad">{run.error}</p>}
         </div>
       )}
     </Panel>
