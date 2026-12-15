@@ -471,7 +471,6 @@ def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
     assert "sentence" in result["clips"][0]["caption"]
 
 
-
 def test_local_campaign_selection_keeps_campaign_requirements(transcript):
     llm = LocalFakeLLM([{"clips": [raw(0, 20)]}])
     options = {
