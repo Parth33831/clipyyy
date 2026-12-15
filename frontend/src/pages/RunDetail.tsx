@@ -4421,7 +4421,7 @@ function Progress({ run }: { run: RunDetail }) {
         <div className="border-t border-line px-5 py-4 text-[13px]">
           {run.status === 'queued' && <p className="text-muted">Waiting in the queue. Runs are processed one at a time.</p>}
           {run.status === 'running' && activeStage && (
-            <p className="text-muted">Currently: {activeStage.label}. {stageActivity[activeStage.name] ?? 'This stage is processing your video.'}</p>
+            <p className="text-muted">Currently processing: {activeStage.label}. See its stage card above for details.</p>
           )}
           {run.error && <p role="alert" className="mt-2 break-words font-mono text-[12px] leading-relaxed text-bad">{run.error}</p>}
         </div>
