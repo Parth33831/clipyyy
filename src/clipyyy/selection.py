@@ -219,12 +219,13 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
         )
         window_options = {**options, "clip_count": window_count} if len(windows) > 1 else options
         is_local = getattr(getattr(llm, "provider", None), "local", False)
+        use_compact_local_prompt = is_local and not options.get("campaign_mode")
         system, user = (
             build_local_selection_prompt(source, window_transcript, window_options)
-            if is_local
+            if use_compact_local_prompt
             else build_prompt(source, window_transcript, window_options)
         )
-        response_schema = LOCAL_SELECTION_SCHEMA if is_local else SCHEMA
+        response_schema = LOCAL_SELECTION_SCHEMA if use_compact_local_prompt else SCHEMA
         for attempt in range(1, max_attempts + 1):
             try:
                 raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
