@@ -502,7 +502,7 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                 "end_seconds": round(end, 3),
                 "title": title or f"Clip {len(accepted) + 1}",
                 "post_title": post_title[:100],
-                "caption": clean_caption(caption),
+                "caption": clean_caption(caption) or clean_caption(_extractive_copy(clip_transcript, 197)),
                 "hashtags": hashtags,
                 "broll_queries": [
                     str(q).strip() for q in (item.get("broll_queries") or []) if str(q).strip()
