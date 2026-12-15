@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { api, type Run } from '../api'
 import { Button, Empty, Eyebrow, Panel, Squares, StatusChip, sourceHost, sourceLabel, timeAgo } from '../components/ui'
 
@@ -17,12 +17,12 @@ export function useRuns() {
 function progress(run: Run) {
   if (run.status === 'completed') return STAGE_ORDER.length
   if (!run.current_stage) return 0
-  return STAGE_ORDER.indexOf(run.current_stage)
+  const currentIndex = STAGE_ORDER.indexOf(run.current_stage)
+  return currentIndex < 0 ? 0 : currentIndex + 1
 }
 
 export function RunsPage() {
   const runs = useRuns()
-  const navigate = useNavigate()
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-end justify-between gap-4">
@@ -62,11 +62,10 @@ export function RunsPage() {
               {runs.data.map((run) => (
                 <tr
                   key={run.id}
-                  onClick={() => navigate(`/runs/${run.id}`)}
-                  className="cursor-pointer border-b border-line last:border-0 transition-colors hover:bg-paper"
+                  className="border-b border-line last:border-0"
                 >
                   <td className="max-w-0 px-5 py-4">
-                    <p className="truncate font-medium">{sourceLabel(run)}</p>
+                    <Link to={`/runs/${run.id}`} className="block truncate font-medium underline-offset-4 hover:underline focus-visible:underline">{sourceLabel(run)}</Link>
                     <p className="label mt-1 truncate text-faint">
                       {sourceHost(run.source)}
                       {run.status === 'failed' && run.error ? <span className="normal-case tracking-normal text-bad"> · {run.error}</span> : null}
