@@ -1099,3 +1099,27 @@ def test_render_output_validation_rejects_missing_file(tmp_path):
 
     with pytest.raises(RuntimeError, match="missing or unexpectedly small"):
         render._validate_render_output(tmp_path / "missing.mp4", (1080, 1920), 10.0, False)
+
+def test_render_output_validation_accepts_valid_silent_source(tmp_path, monkeypatch):
+    from clipyyy import render
+
+    output = tmp_path / "silent-source.mp4"
+    output.write_bytes(b"x" * 2048)
+    monkeypatch.setattr(render, "probe", lambda path: (1080, 1920, 10.0))
+    monkeypatch.setattr(render, "has_audio", lambda path: False)
+
+    assert render._validate_render_output(output, (1080, 1920), 10.0, False) == (1080, 1920, 10.0)
+
+
+@pytest.mark.parametrize("expected_duration", [0.0, -1.0, float("nan"), float("inf")])
+def test_render_output_validation_rejects_invalid_expected_duration(
+    tmp_path, monkeypatch, expected_duration
+):
+    from clipyyy import render
+
+    output = tmp_path / "invalid-expected-duration.mp4"
+    output.write_bytes(b"x" * 2048)
+    monkeypatch.setattr(render, "probe", lambda path: (1080, 1920, 10.0))
+
+    with pytest.raises(RuntimeError, match="Expected render duration"):
+        render._validate_render_output(output, (1080, 1920), expected_duration, False)
