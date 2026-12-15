@@ -60,7 +60,7 @@ def test_run_lifecycle(client):
 
 
 def test_empty_sources_rejected_after_blank_entries_are_filtered(client):
-    response = client.post("/api/runs", json={"sources": [" ", "\\t"]})
+    response = client.post("/api/runs", json={"sources": [" ", "\t"]})
     assert response.status_code == 400
     assert response.json()["detail"] == "Add at least one video URL or upload a video before starting a run."
 
