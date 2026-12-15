@@ -442,3 +442,39 @@ def test_validate_removes_hashtags_not_grounded_in_spoken_words():
 
     assert len(result) == 1
     assert result[0]["hashtags"] == ["#discipline"]
+
+
+class LocalFakeLLM(FakeLLM):
+    provider = type("LocalProvider", (), {"local": True})()
+
+
+def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
+    llm = LocalFakeLLM(
+        [{"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]}]
+    )
+
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 1}
+    )
+
+    assert llm.calls == 1
+    assert "post_title" not in llm.prompts[0][0]
+    assert result["clips"][0]["title"]
+    assert result["clips"][0]["post_title"]
+    assert result["clips"][0]["caption"]
+    assert "sentence" in result["clips"][0]["caption"]
+
+
+def test_local_campaign_selection_keeps_campaign_requirements(transcript):
+    llm = LocalFakeLLM([{"clips": [raw(0, 20)]}])
+    options = {
+        **OPTIONS,
+        "clip_count": 1,
+        "campaign_mode": True,
+        "campaign_brief": "Use only emotional scenes and preserve the campaign message.",
+    }
+
+    result = select_clips(llm, {"title": "Campaign"}, transcript, options)
+
+    assert len(result["clips"]) == 1
+    assert "CAMPAIGN REQUIREMENTS (highest priority)" in llm.prompts[0][0]
