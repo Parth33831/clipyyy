@@ -153,11 +153,15 @@ def build_local_selection_prompt(source: dict, transcript: dict, options: dict) 
         "repetition, sponsor reads, and context-free fragments. Use only transcript timestamps; "
         "never invent content. Return JSON matching the schema. Rank best first. Score honestly 0-10. "
         f"Return up to {int(options['clip_count'])} distinct non-overlapping clips, each "
-        f"{_fmt(options['min_seconds'])}-{_fmt(float(options['max_seconds']) + MAX_SENTENCE_OVERRUN_SECONDS)} "
+        f"{_fmt(options['min_seconds'])}-"
+        f"{_fmt(float(options['max_seconds']) + MAX_SENTENCE_OVERRUN_SECONDS)} "
         "seconds. Include the next sentence when needed to finish a thought.\n"
-        + ((f"Creator instructions: {options['instructions'].strip()}\n") if options.get("instructions") else "")
     )
-    lines = "\n".join(f"[{item['start']:.1f}-{item['end']:.1f}] {item['text']}" for item in transcript["sentences"])
+    if options.get("instructions"):
+        system += f"Creator instructions: {options['instructions'].strip()}\n"
+    lines = "\n".join(
+        f"[{item['start']:.1f}-{item['end']:.1f}] {item['text']}" for item in transcript["sentences"]
+    )
     user = (
         f"Video: {source.get('title') or 'Untitled'}; "
         f"duration: {source.get('duration_seconds', 0):.0f}s; language: {transcript.get('language')}\n"
