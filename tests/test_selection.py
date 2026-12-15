@@ -469,3 +469,19 @@ def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
     assert result["clips"][0]["post_title"]
     assert result["clips"][0]["caption"]
     assert "sentence" in result["clips"][0]["caption"]
+
+
+
+def test_local_campaign_selection_keeps_campaign_requirements(transcript):
+    llm = LocalFakeLLM([{"clips": [raw(0, 20)]}])
+    options = {
+        **OPTIONS,
+        "clip_count": 1,
+        "campaign_mode": True,
+        "campaign_brief": "Use only emotional scenes and preserve the campaign message.",
+    }
+
+    result = select_clips(llm, {"title": "Campaign"}, transcript, options)
+
+    assert len(result["clips"]) == 1
+    assert "CAMPAIGN REQUIREMENTS (highest priority)" in llm.prompts[0][0]
