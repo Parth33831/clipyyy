@@ -455,9 +455,13 @@ class LocalFakeLLM(FakeLLM):
 
 
 def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
-    llm = LocalFakeLLM([{"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]}])
+    llm = LocalFakeLLM(
+        [{"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]}]
+    )
 
-    result = select_clips(llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 1})
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 1}
+    )
 
     assert llm.calls == 1
     assert "post_title" not in llm.prompts[0][0]
