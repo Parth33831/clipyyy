@@ -71,6 +71,32 @@ SCHEMA: dict[str, Any] = {
 }
 
 
+# Local CPU models only need to identify moments. Posting copy is safely derived
+# from the selected transcript after validation, keeping generation short.
+LOCAL_SELECTION_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "clips": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "rank": {"type": "integer"},
+                    "start_seconds": {"type": "number"},
+                    "end_seconds": {"type": "number"},
+                    "overall_score": {"type": "number"},
+                    "rationale": {"type": "string"},
+                },
+                "required": ["rank", "start_seconds", "end_seconds", "overall_score"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["clips"],
+    "additionalProperties": False,
+}
+
+
 def build_prompt(source: dict, transcript: dict, options: dict) -> tuple[str, str]:
     instructions = (options.get("instructions") or "").strip()
     campaign_brief = (options.get("campaign_brief") or "").strip()
@@ -114,6 +140,28 @@ def build_prompt(source: dict, transcript: dict, options: dict) -> tuple[str, st
         f"Transcript (one sentence per line, [start-end] in seconds):\n{lines}\n\n"
         f"Return exactly {options['clip_count']} strong, non-overlapping clips "
         "if the transcript contains enough; return fewer only if it genuinely does not." + visual_context
+    )
+    return system, user
+
+
+def build_local_selection_prompt(source: dict, transcript: dict, options: dict) -> tuple[str, str]:
+    """Compact prompt for CPU-only Ollama: select moments, not social-media metadata."""
+    system = (
+        "You are an expert short-form video editor. Select the strongest self-contained moments "
+        "for vertical social video. Prioritize an immediate hook, a complete thought, useful or "
+        "emotionally compelling content, and a satisfying ending. Avoid introductions, outros, "
+        "repetition, sponsor reads, and context-free fragments. Use only transcript timestamps; "
+        "never invent content. Return JSON matching the schema. Rank best first. Score honestly 0-10. "
+        f"Return up to {int(options['clip_count'])} distinct non-overlapping clips, each "
+        f"{_fmt(options['min_seconds'])}-{_fmt(float(options['max_seconds']) + MAX_SENTENCE_OVERRUN_SECONDS)} "
+        "seconds. Include the next sentence when needed to finish a thought.\n"
+        + ((f"Creator instructions: {options['instructions'].strip()}\n") if options.get("instructions") else "")
+    )
+    lines = "\n".join(f"[{item['start']:.1f}-{item['end']:.1f}] {item['text']}" for item in transcript["sentences"])
+    user = (
+        f"Video: {source.get('title') or 'Untitled'}; "
+        f"duration: {source.get('duration_seconds', 0):.0f}s; language: {transcript.get('language')}\n"
+        "Find the strongest moments in this transcript:\n" + lines
     )
     return system, user
 
@@ -166,10 +214,16 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             min(3, (int(options["clip_count"]) + len(windows) - 1) // len(windows) + 1),
         )
         window_options = {**options, "clip_count": window_count} if len(windows) > 1 else options
-        system, user = build_prompt(source, window_transcript, window_options)
+        is_local = getattr(getattr(llm, "provider", None), "local", False)
+        system, user = (
+            build_local_selection_prompt(source, window_transcript, window_options)
+            if is_local
+            else build_prompt(source, window_transcript, window_options)
+        )
+        response_schema = LOCAL_SELECTION_SCHEMA if is_local else SCHEMA
         for attempt in range(1, max_attempts + 1):
             try:
-                raw = llm.complete_json(system, user, SCHEMA, "clip_selection").get("clips", [])
+                raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
             except LLMError as exc:
                 last_error = str(exc)
                 logger.warning("clip selection attempt %d failed: %s", attempt, exc)
@@ -422,7 +476,9 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
             continue
 
         title = str(item.get("title", "")).strip()
-        post_title = str(item.get("post_title", "")).strip()
+        if not title:
+            title = _extractive_copy(clip_transcript, 90).title() or f"Clip {len(accepted) + 1}"
+        post_title = str(item.get("post_title", "")).strip() or title
         hashtags, caption = clean_hashtags(item.get("hashtags"), str(item.get("caption", "")))
         # A hashtag must contain words actually present in the selected speech.
         # Never publish unrelated model guesses such as #MyCar on an interview clip.
