@@ -552,6 +552,10 @@ def create_app(start_worker: bool = True) -> FastAPI:
     @app.post("/api/runs")
     def create_runs(body: CreateRuns) -> list[dict]:
         sources = [source.strip() for source in body.sources if source.strip()]
+        if not sources:
+            raise HTTPException(
+                400, "Add at least one video URL or upload a video before starting a run."
+            )
         if body.options.campaign_mode:
             if not body.options.campaign_brief.strip() and not body.options.campaign_url.strip():
                 raise HTTPException(
