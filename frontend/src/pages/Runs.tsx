@@ -81,7 +81,22 @@ export function RunsPage() {
                   </td>
                   <td className="hidden px-5 py-4 font-mono text-[13px] sm:table-cell">{run.options.aspect_ratio}</td>
                   <td className="px-5 py-4">
-                    <StatusChip status={run.status} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusChip status={run.status} />
+                      {run.quality_status && run.status !== 'queued' && run.status !== 'running' && (
+                        <span
+                          className={
+                            run.quality_status === 'good'
+                              ? 'label text-ok'
+                              : run.quality_status === 'failed'
+                                ? 'label text-bad'
+                                : 'label text-ink'
+                          }
+                        >
+                          {run.quality_status === 'good' ? 'Quality checked' : run.quality_status === 'warning' ? 'Partial result' : 'No usable clips'}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="hidden px-5 py-4 text-right font-mono text-[12px] text-muted md:table-cell">{timeAgo(run.created_at)}</td>
                 </tr>
