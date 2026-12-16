@@ -507,3 +507,24 @@ def test_local_selection_makes_one_bounded_refill_for_missing_clips():
     assert "Find additional moments only" in llm.prompts[1][1]
     assert "0.0-20.0s" in llm.prompts[1][1]
     assert "post_title" not in str(llm.schemas[1])
+
+
+def test_local_selection_refills_once_when_first_pass_returns_no_valid_clips():
+    transcript = {
+        "language": "en",
+        "sentences": [
+            {"start": float(i * 10), "end": float((i + 1) * 10), "text": f"topic sentence {i}"}
+            for i in range(6)
+        ],
+    }
+    llm = LocalFakeLLM(
+        [
+            {"clips": []},
+            {"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]},
+        ]
+    )
+
+    result = select_clips(llm, {"title": "Podcast", "duration_seconds": 60}, transcript, OPTIONS)
+
+    assert len(result["clips"]) == 1
+    assert llm.calls == 2
