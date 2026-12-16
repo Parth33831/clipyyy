@@ -104,7 +104,7 @@ export function NewRunPage() {
       const music = musicFile
         ? (await api.upload(musicFile, (loaded, total) => {
             setUploadProgress({ name: musicFile.name, loaded, total })
-          })).source
+          }, '/api/uploads/campaign-music')).source
         : null
       setUploadProgress(null)
       return api.createRuns([...urls, ...uploaded], { ...options, campaign_music_path: music })
