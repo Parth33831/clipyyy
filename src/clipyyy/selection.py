@@ -21,6 +21,7 @@ WINDOW_SECONDS = 18 * 60
 WINDOW_OVERLAP_SECONDS = 45
 # A short overrun lets a clip finish its final sentence instead of cutting off at the target.
 MAX_SENTENCE_OVERRUN_SECONDS = 8.0
+MIN_ACCEPTABLE_CLIP_SCORE = 5.0
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -248,7 +249,10 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                     candidate["overall_score"] = selection_score
                 candidates.extend(valid)
                 break
-            last_error = "the model did not suggest a clip within the requested length"
+            last_error = (
+                f"no candidate passed the transcript, timing, and minimum "
+                f"{MIN_ACCEPTABLE_CLIP_SCORE:.1f}/10 quality checks"
+            )
             logger.warning("clip selection attempt %d: %s", attempt, last_error)
 
     if not candidates:
@@ -465,8 +469,12 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
         if not (min_s - 0.5 <= end - start <= max_s + MAX_SENTENCE_OVERRUN_SECONDS + 0.5):
             continue
         clip_transcript = excerpt(start, end, sentences)
-        # Do not turn obvious Whisper repetition loops into apparently high-scoring clips.
-        if _repetition_ratio(clip_transcript) > 0.28:
+        # Reject weak candidates instead of exporting them as finished clips.
+        repetition = _repetition_ratio(clip_transcript)
+        if repetition > 0.28:
+            continue
+        clip_score = round(_combined_virality_score(item) * (1.0 - min(0.35, repetition)), 2)
+        if clip_score < MIN_ACCEPTABLE_CLIP_SCORE:
             continue
         if any(start < c["end_seconds"] and c["start_seconds"] < end for c in accepted):
             continue
@@ -500,14 +508,7 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                     str(q).strip() for q in (item.get("broll_queries") or []) if str(q).strip()
                 ][:8],
                 "rationale": str(item.get("rationale", "")).strip(),
-                "score": min(
-                    8.5,
-                    round(
-                        _combined_virality_score(item)
-                        * (1.0 - min(0.35, _repetition_ratio(clip_transcript))),
-                        2,
-                    ),
-                ),
+                "score": min(8.5, clip_score),
                 # Preserve the uncapped model score for cross-window ranking. The
                 # displayed score remains calibrated/capped for the UI.
                 "_selection_score": _combined_virality_score(item),
