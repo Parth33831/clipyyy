@@ -332,7 +332,7 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                 else build_prompt(source, refill_transcript, refill_options)
             )
             user += (
-                "\\n\\nFind additional moments only. Do not reuse or overlap these selected intervals: "
+                "\n\nFind additional moments only. Do not reuse or overlap these selected intervals: "
                 + (", ".join(
                     f"{clip['start_seconds']:.1f}-{clip['end_seconds']:.1f}s" for clip in clips
                 ) or "No clips were accepted in the first pass.")
