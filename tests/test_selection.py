@@ -72,6 +72,12 @@ def test_validate_falls_back_to_legacy_overall_score_without_new_components(tran
     assert result[0]["score"] == 8.0
 
 
+def test_validate_rejects_candidates_below_minimum_quality_score(transcript):
+    result = validate_clips([raw(0, 20, overall_score=4.9)], transcript, OPTIONS)
+
+    assert result == []
+
+
 def test_validate_bounds_virality_component_scores(transcript):
     clip = raw(
         0,
