@@ -204,14 +204,14 @@ def test_long_local_selection_distributes_candidates_across_windows():
             {"start": float(i * 800), "end": float(i * 800 + 10), "text": f"topic {i}"} for i in range(5)
         ],
     }
-    llm = FakeLLM([{"clips": []} for _ in range(4)])
+    llm = FakeLLM([{"clips": []} for _ in range(5)])
     llm.provider = type("LocalProvider", (), {"local": True})()
 
     with pytest.raises(ValueError, match="Clip selection failed"):
         select_clips(llm, {"title": "Long talk"}, transcript, OPTIONS)
 
     # Five sparse transcript points fit into four 18-minute windows with 45s overlap.
-    assert llm.calls == 4
+    assert llm.calls == 5
     assert all("Return up to 2 distinct non-overlapping clips" in system for system, _ in llm.prompts)
 
 
@@ -488,3 +488,38 @@ def test_local_campaign_selection_keeps_campaign_requirements(transcript):
     assert len(result["clips"]) == 1
     assert "CAMPAIGN REQUIREMENTS (highest priority)" in llm.prompts[0][0]
     assert "post_title" in str(llm.schemas[0])
+
+
+def test_local_selection_recovers_one_missing_clip_with_one_extra_call(transcript):
+    llm = LocalFakeLLM(
+        [
+            {"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]},
+            {"clips": [{"rank": 1, "start_seconds": 36, "end_seconds": 55, "overall_score": 7.5}]},
+        ]
+    )
+
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 2}
+    )
+
+    assert len(result["clips"]) == 2
+    assert llm.calls == 2
+    assert "Find additional moments only" in llm.prompts[1][1]
+    assert "0.0-20.0s" in llm.prompts[1][1]
+
+
+def test_local_selection_recovers_when_first_pass_returns_no_candidates(transcript):
+    llm = LocalFakeLLM(
+        [
+            {"clips": []},
+            {"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]},
+        ]
+    )
+
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 1}
+    )
+
+    assert len(result["clips"]) == 1
+    assert llm.calls == 2
+    assert "No clips were accepted in the first pass" in llm.prompts[1][1]
