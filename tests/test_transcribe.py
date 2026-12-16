@@ -1,5 +1,12 @@
+import pytest
+
 import clipyyy.transcribe as transcription
-from clipyyy.transcribe import _hindi_script_mismatch, group_caption_cues, group_sentences
+from clipyyy.transcribe import (
+    _hindi_script_mismatch,
+    group_caption_cues,
+    group_sentences,
+    transcribe_subtitles,
+)
 
 
 def test_group_sentences_splits_at_natural_pauses_without_punctuation():
@@ -100,8 +107,6 @@ def test_transcribe_retries_hindi_when_auto_detection_emits_urdu_script(tmp_path
 
 
 def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monkeypatch):
-    import pytest
-
     urdu_text = "یہ ایک اردو جملہ ہے اور یہ درست ہے"
     urdu_words = [{"word": word, "start": 0.0, "end": 0.2} for word in urdu_text.split()]
 
@@ -114,8 +119,6 @@ def test_transcribe_stops_if_forced_hindi_retry_still_emits_urdu(tmp_path, monke
 
 
 def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
-    from clipyyy.transcribe import transcribe_subtitles
-
     path = tmp_path / "source.hi.vtt"
     path.write_text(
         "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nयह एक हिंदी वाक्य है।\n",
@@ -133,10 +136,6 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
 
 
 def test_transcribe_subtitles_rejects_repeated_caption_loop(tmp_path):
-    import pytest
-
-    from clipyyy.transcribe import transcribe_subtitles
-
     path = tmp_path / "source.hi.vtt"
     path.write_text(
         "WEBVTT\n\n00:00:01.000 --> 00:00:08.000\nआज बात करो आज बात करो आज बात करो\n",
