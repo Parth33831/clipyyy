@@ -212,7 +212,8 @@ def test_long_local_selection_distributes_candidates_across_windows():
 
     # Five sparse transcript points fit into four 18-minute windows with 45s overlap.
     assert llm.calls == 5
-    assert all("Return up to 2 distinct non-overlapping clips" in system for system, _ in llm.prompts)
+    assert all("Return up to 2 distinct non-overlapping clips" in system for system, _ in llm.prompts[:4])
+    assert "Return up to 3 distinct non-overlapping clips" in llm.prompts[4][0]
 
 
 def test_selection_does_not_retry_non_retryable_llm_failure(transcript):
