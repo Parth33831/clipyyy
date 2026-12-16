@@ -133,9 +133,9 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
 
 
 def test_transcribe_subtitles_rejects_repeated_caption_loop(tmp_path):
-    from clipyyy.transcribe import transcribe_subtitles
-
     import pytest
+
+    from clipyyy.transcribe import transcribe_subtitles
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
@@ -159,9 +159,9 @@ def test_transcribe_subtitles_keeps_natural_repeated_words(tmp_path):
 
 
 def test_transcribe_subtitles_rejects_urdu_script_for_hindi(tmp_path):
-    from clipyyy.transcribe import transcribe_subtitles
-
     import pytest
+
+    from clipyyy.transcribe import transcribe_subtitles
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
