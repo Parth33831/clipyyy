@@ -297,7 +297,7 @@ def test_initial_campaign_music_upload_rejects_non_audio_file(client, tmp_path, 
     )
 
     assert response.status_code == 400
-    assert list(upload_dir.iterdir()) == []
+    assert not upload_dir.exists()
 
 
 def test_campaign_music_upload_limit_rejects_oversized_file_and_keeps_run_unchanged(
