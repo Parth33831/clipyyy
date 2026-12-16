@@ -506,7 +506,7 @@ def test_local_selection_recovers_one_missing_clip_with_one_extra_call(transcrip
     assert len(result["clips"]) == 2
     assert llm.calls == 2
     assert "Find additional moments only" in llm.prompts[1][1]
-    assert "0.0-20.0s" in llm.prompts[1][1]
+    assert "0.0-21.9s" in llm.prompts[1][1]
 
 
 def test_local_selection_recovers_when_first_pass_returns_no_candidates(transcript):
