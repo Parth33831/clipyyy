@@ -84,10 +84,7 @@ def test_requeue_only_touches_runs_of_dead_processes():
     assert db.get_run(orphan["id"])["status"] == "queued"
 
 
-
-def test_pipeline_renders_real_uploaded_mp4_through_export_stages(
-    tmp_path, monkeypatch, transcript
-):
+def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monkeypatch, transcript):
     import pytest
 
     from clipyyy.media import find_ffmpeg, has_audio, probe, run_ffmpeg
@@ -171,6 +168,7 @@ def test_pipeline_renders_real_uploaded_mp4_through_export_stages(
     assert has_audio(output)
     assert (output.with_suffix(".jpg")).is_file()
     assert {stage["name"]: stage["status"] for stage in db.list_stages(run["id"])}["render"] == "done"
+
 
 def test_campaign_selection_uses_local_ollama_without_cloud_fallback(monkeypatch, tmp_path):
     from types import SimpleNamespace
