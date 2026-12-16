@@ -570,7 +570,20 @@ def create_app(start_worker: bool = True) -> FastAPI:
 
     @app.get("/api/runs")
     def list_runs() -> list[dict]:
-        return db.list_runs()
+        runs = db.list_runs()
+        for item in runs:
+            if item["status"] in {"queued", "running"}:
+                quality_status = "pending"
+            elif item["status"] == "failed" or item.get("clip_count", 0) == 0:
+                quality_status = "failed"
+            elif item.get("failed_clip_count", 0) or item.get("clip_count", 0) < int(
+                (item.get("options") or {}).get("clip_count", 3)
+            ):
+                quality_status = "warning"
+            else:
+                quality_status = "good"
+            item["quality_status"] = quality_status
+        return runs
 
     @app.get("/api/runs/{run_id}")
     def get_run(run_id: str) -> dict:
@@ -921,6 +934,61 @@ def create_app(start_worker: bool = True) -> FastAPI:
     return app
 
 
+def _quality_summary(run: dict, clips: list[dict], selection_data: dict, render_data: dict) -> dict:
+    """Summarise selection and render outcomes without treating partial output as perfect."""
+    options = run.get("options") or {}
+    campaign_plan = selection_data.get("campaign_plan") or {}
+    requested_count = int(campaign_plan.get("output_count") or options.get("clip_count", 3))
+    selected_count = len(selection_data.get("clips") or [])
+    ready_count = sum(clip.get("status") == "ready" for clip in clips)
+    failed_count = sum(clip.get("status") == "failed" for clip in clips)
+    scores = []
+    for clip in selection_data.get("clips") or []:
+        try:
+            score = float(clip.get("score"))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(score):
+            scores.append(score)
+
+    warnings = []
+    if run.get("status") == "failed":
+        warnings.append(run.get("error") or "The run failed before producing finished clips.")
+    if selected_count and selected_count < requested_count:
+        warnings.append(
+            f"Only {selected_count} of {requested_count} requested clips passed selection checks."
+        )
+    if failed_count:
+        warnings.append(f"{failed_count} clip(s) failed during rendering.")
+    if (
+        run.get("status") == "completed"
+        and ready_count < requested_count
+        and selected_count >= requested_count
+    ):
+        warnings.append(f"Only {ready_count} of {requested_count} requested clips are ready to use.")
+    if run.get("status") == "completed" and ready_count == 0:
+        warnings.append("The run completed without a usable rendered clip.")
+
+    if run.get("status") in {"queued", "running"}:
+        status = "pending"
+    elif ready_count == 0:
+        status = "failed"
+    elif warnings:
+        status = "warning"
+    else:
+        status = "good"
+
+    return {
+        "status": status,
+        "requested_count": requested_count,
+        "selected_count": selected_count,
+        "ready_count": ready_count,
+        "failed_count": failed_count,
+        "average_score": round(sum(scores) / len(scores), 2) if scores else None,
+        "warnings": list(dict.fromkeys(warnings)),
+    }
+
+
 def run_detail(run_id: str) -> dict:
     run = _run_or_404(run_id)
     stage_rows = {s["name"]: s for s in db.list_stages(run_id)}
@@ -985,8 +1053,11 @@ def run_detail(run_id: str) -> dict:
     source_duration = None
     if source_file.exists():
         source_duration = json.loads(source_file.read_text(encoding="utf-8")).get("duration_seconds")
+    clip_rows = db.list_clips(run_id)
+    quality_summary = _quality_summary(run, clip_rows, selection_data, render_data)
     return {
         **run,
+        "quality_summary": quality_summary,
         "source_duration": source_duration,
         "campaign_plan": campaign_plan,
         "campaign_edits": campaign_edits,
@@ -997,7 +1068,7 @@ def run_detail(run_id: str) -> dict:
         "stages": stages,
         "clips": [
             {**_clip_public(c), "filler_words_removed": filler_counts.get(int(c["rank"]), 0)}
-            for c in db.list_clips(run_id)
+            for c in clip_rows
         ],
         "posts": db.list_posts(run_id=run_id),
     }

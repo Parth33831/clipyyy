@@ -23,6 +23,35 @@ AUDIO_NORMALIZATION_FILTER = "loudnorm=I=-16:TP=-1.5:LRA=11"
 SIZES = {"9:16": (1080, 1920), "4:5": (1080, 1350), "1:1": (1080, 1080)}
 
 
+def _validate_render_output(
+    path: Path,
+    expected_size: tuple[int, int],
+    expected_duration: float,
+    expect_audio: bool,
+) -> tuple[int, int, float]:
+    """Reject incomplete or structurally invalid MP4s before marking them ready."""
+    if not path.is_file() or path.stat().st_size < 1024:
+        raise RuntimeError("Rendered video is missing or unexpectedly small")
+    if not math.isfinite(expected_duration) or expected_duration <= 0:
+        raise RuntimeError("Expected render duration must be a finite positive number")
+
+    width, height, duration = probe(path)
+    if (width, height) != expected_size:
+        raise RuntimeError(
+            f"Rendered video has unexpected dimensions {width}x{height}; "
+            f"expected {expected_size[0]}x{expected_size[1]}"
+        )
+    if not math.isfinite(duration) or duration <= 0:
+        raise RuntimeError("Rendered video has no valid video duration")
+    if abs(duration - expected_duration) > 1.0:
+        raise RuntimeError(
+            f"Rendered video duration {duration:.2f}s does not match the expected {expected_duration:.2f}s"
+        )
+    if expect_audio and not has_audio(path):
+        raise RuntimeError("Rendered video is missing the source audio track")
+    return width, height, duration
+
+
 def render_lyrics_behind_subject(
     video_path: Path,
     overlay_path: Path,
@@ -126,6 +155,7 @@ def render_clips(
                 normalize_audio=bool(options.get("normalize_audio", False)),
             )
             removed_fillers = 0
+            removed_duration = 0.0
             if options.get("remove_filler_words") and transcript.get("language") == "en":
                 source_intervals = filler_intervals(
                     transcript,
@@ -140,7 +170,23 @@ def render_clips(
                 if local_intervals:
                     remove_timed_intervals(output, local_intervals)
                     removed_fillers = len(local_intervals)
-            out_w, out_h, duration = probe(output)
+                    merged_intervals = []
+                    for start, end in sorted(local_intervals):
+                        if merged_intervals and start <= merged_intervals[-1][1]:
+                            merged_intervals[-1][1] = max(merged_intervals[-1][1], end)
+                        else:
+                            merged_intervals.append([start, end])
+                    removed_duration = sum(end - start for start, end in merged_intervals)
+            expected_duration = max(
+                0.0,
+                float(clip["end_seconds"]) - float(clip["start_seconds"]) - removed_duration,
+            )
+            out_w, out_h, duration = _validate_render_output(
+                output,
+                (width, height),
+                expected_duration,
+                has_audio(Path(source["video_path"])),
+            )
             make_poster(output, min(1.0, duration / 2))
             renders.append(
                 {
