@@ -84,6 +84,92 @@ def test_requeue_only_touches_runs_of_dead_processes():
     assert db.get_run(orphan["id"])["status"] == "queued"
 
 
+def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monkeypatch, transcript):
+    import pytest
+
+    from clipyyy.media import find_ffmpeg, has_audio, probe, run_ffmpeg
+
+    if not find_ffmpeg().ffmpeg:
+        pytest.skip("needs ffmpeg")
+
+    source = tmp_path / "uploaded-source.mp4"
+    run_ffmpeg(
+        [
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=1280x720:rate=30:duration=20",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=20",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(source),
+        ]
+    )
+
+    selected_clip = {
+        "rank": 1,
+        "start_seconds": 2.0,
+        "end_seconds": 12.0,
+        "duration_seconds": 10.0,
+        "title": "Synthetic highlight",
+        "post_title": "Synthetic highlight",
+        "caption": "A useful point.",
+        "hashtags": ["#demo"],
+        "rationale": "A complete test moment",
+        "score": 8.0,
+        "transcript": "A useful point about building products.",
+    }
+
+    def fake_transcribe(ctx):
+        return transcript
+
+    def fake_select(ctx):
+        return {"model": "test", "clips": [selected_clip]}
+
+    stages = [
+        (name, label, fake_transcribe if name == "transcribe" else fake_select if name == "select" else fn)
+        for name, label, fn in pipeline.STAGES
+    ]
+    monkeypatch.setattr(pipeline, "STAGES", stages)
+    run_root = tmp_path / "runs" / "real-media-e2e"
+    monkeypatch.setattr(pipeline, "run_dir", lambda run_id: run_root)
+
+    options = pipeline.ClipOptions(
+        clip_count=1,
+        min_seconds=5,
+        max_seconds=10,
+        aspect_ratio="9:16",
+        captions=True,
+        face_tracking=False,
+        broll=False,
+    ).model_dump()
+    run = db.create_run(str(source), options)
+
+    pipeline.execute(run)
+
+    completed = db.get_run(run["id"])
+    clips = db.list_clips(run["id"])
+    assert completed["status"] == "completed", completed.get("error")
+    assert len(clips) == 1
+    assert clips[0]["status"] == "ready", clips[0].get("error")
+    output = Path(clips[0]["file_path"])
+    assert output.is_file() and output.stat().st_size > 1024
+    width, height, duration = probe(output)
+    assert (width, height) == (1080, 1920)
+    assert abs(duration - 10.0) < 0.5
+    assert has_audio(output)
+    assert (output.with_suffix(".jpg")).is_file()
+    assert {stage["name"]: stage["status"] for stage in db.list_stages(run["id"])}["render"] == "done"
+
+
 def test_campaign_selection_uses_local_ollama_without_cloud_fallback(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
