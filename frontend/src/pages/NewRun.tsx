@@ -65,6 +65,7 @@ export function NewRunPage() {
   const [musicFile, setMusicFile] = useState<File | null>(null)
   const [options, setOptions] = useState<ClipOptions>(DEFAULT_OPTIONS)
   const [dragging, setDragging] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<{ name: string; loaded: number; total: number } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const health = useQuery({ queryKey: ['health'], queryFn: api.health })
   const settings = useQuery({ queryKey: ['settings'], queryFn: api.settings })
@@ -91,16 +92,33 @@ export function NewRunPage() {
   const submit = useMutation({
     mutationFn: async () => {
       const uploaded = []
-      for (const file of files) uploaded.push((await api.upload(file)).source)
-      const music = musicFile ? (await api.upload(musicFile)).source : null
+      for (const file of files) {
+        setUploadProgress({ name: file.name, loaded: 0, total: file.size })
+        uploaded.push((await api.upload(file, (loaded, total) => {
+          setUploadProgress({ name: file.name, loaded, total })
+        })).source)
+      }
+      if (musicFile) {
+        setUploadProgress({ name: musicFile.name, loaded: 0, total: musicFile.size })
+      }
+      const music = musicFile
+        ? (await api.upload(musicFile, (loaded, total) => {
+            setUploadProgress({ name: musicFile.name, loaded, total })
+          })).source
+        : null
+      setUploadProgress(null)
       return api.createRuns([...urls, ...uploaded], { ...options, campaign_music_path: music })
     },
     onSuccess: (runs) => {
+      setUploadProgress(null)
       queryClient.invalidateQueries({ queryKey: ['runs'] })
       toast.success(options.campaign_mode ? 'Campaign montage queued' : runs.length === 1 ? 'Clipping started' : `${runs.length} videos queued`)
       navigate(runs.length === 1 ? `/runs/${runs[0].id}` : '/runs')
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      setUploadProgress(null)
+      toast.error(error.message)
+    },
   })
 
   const onDrop = (event: DragEvent) => {
@@ -302,6 +320,36 @@ export function NewRunPage() {
                 </div>
               )}
             </div>
+
+            {submit.isPending && (
+              <div className="mx-6 mt-4 rounded-md border border-white/10 bg-ink-3 px-4 py-3" role="status" aria-live="polite">
+                {uploadProgress ? (
+                  <>
+                    <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                      <span className="min-w-0 truncate text-white/80">Uploading {uploadProgress.name}</span>
+                      <span className="shrink-0 font-mono text-acid">
+                        {Math.round((uploadProgress.loaded / Math.max(uploadProgress.total, 1)) * 100)}%
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full bg-white/10"
+                      role="progressbar"
+                      aria-label={`Uploading ${uploadProgress.name}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round((uploadProgress.loaded / Math.max(uploadProgress.total, 1)) * 100)}
+                    >
+                      <div
+                        className="h-full rounded-full bg-acid transition-[width] duration-150"
+                        style={{ width: `${Math.min(100, Math.round((uploadProgress.loaded / Math.max(uploadProgress.total, 1)) * 100))}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-white/70">Creating your run and preparing the processing queue…</p>
+                )}
+              </div>
+            )}
 
             <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-white/10 px-6 py-4">
               <p className="label text-white/45">

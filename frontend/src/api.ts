@@ -329,10 +329,34 @@ export const api = {
   run: (id: string) => request<RunDetail>(`/api/runs/${id}`),
   createRuns: (sources: string[], options: ClipOptions) =>
     request<Run[]>('/api/runs', { method: 'POST', body: JSON.stringify({ sources, options }) }),
-  upload: (file: File) => {
+  upload: (file: File, onProgress?: (loaded: number, total: number) => void) => {
     const form = new FormData()
     form.append('file', file)
-    return request<{ source: string; name: string }>('/api/uploads', { method: 'POST', body: form })
+    return new Promise<{ source: string; name: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', '/api/uploads')
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress?.(event.loaded, event.total)
+      }
+      xhr.onload = () => {
+        const body = xhr.response as { source?: string; name?: string; detail?: string | { msg: string }[] } | null
+        if (xhr.status >= 200 && xhr.status < 300 && body?.source && body.name) {
+          resolve({ source: body.source, name: body.name })
+          return
+        }
+        const detail = body?.detail
+        const message = typeof detail === 'string'
+          ? detail
+          : Array.isArray(detail)
+            ? detail.map((item) => item.msg).join('; ')
+            : `Upload failed (${xhr.status} ${xhr.statusText})`
+        reject(new ApiError(message))
+      }
+      xhr.onerror = () => reject(new ApiError('Network error while uploading the file. Check your connection and try again.'))
+      xhr.onabort = () => reject(new ApiError('Upload was interrupted. Please try again.'))
+      xhr.responseType = 'json'
+      xhr.send(form)
+    })
   },
   attachCampaignMusic: (id: string, file: File) => {
     const form = new FormData()
