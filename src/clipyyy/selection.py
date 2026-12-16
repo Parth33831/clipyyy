@@ -255,9 +255,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             )
             logger.warning("clip selection attempt %d: %s", attempt, last_error)
 
-    if not candidates:
-        raise ValueError(f"Clip selection failed: {last_error}")
-
+    # An empty first pass is still eligible for the single bounded local recovery
+    # request below. Hosted providers keep their existing refill behavior.
     # Compare scores across windows so the final clips are the strongest, not merely
     # the first moments returned by the model. validate_clips removes overlaps globally.
     candidates.sort(key=lambda item: _num(item.get("overall_score", item.get("score")), 0.0), reverse=True)
@@ -308,6 +307,55 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                 reverse=True,
             )
             clips = validate_clips(candidates, transcript, options)
+
+    # CPU-local models get one recovery request across the transcript when the
+    # first pass under-fills. Reusing accepted intervals is prohibited, and campaign
+    # mode keeps its full creative brief/schema rather than the compact standard prompt.
+    if is_local and len(clips) < int(options["clip_count"]):
+        remaining = int(options["clip_count"]) - len(clips)
+        available = [
+            sentence
+            for sentence in sentences
+            if not any(
+                float(sentence["start"]) < clip["end_seconds"]
+                and clip["start_seconds"] < float(sentence["end"])
+                for clip in clips
+            )
+        ]
+        if len(available) >= 2:
+            refill_transcript = {**transcript, "sentences": available}
+            refill_options = {**options, "clip_count": remaining}
+            use_compact_local_prompt = not options.get("campaign_mode")
+            system, user = (
+                build_local_selection_prompt(source, refill_transcript, refill_options)
+                if use_compact_local_prompt
+                else build_prompt(source, refill_transcript, refill_options)
+            )
+            user += (
+                "\\n\\nFind additional moments only. Do not reuse or overlap these selected intervals: "
+                + (", ".join(
+                    f"{clip['start_seconds']:.1f}-{clip['end_seconds']:.1f}s" for clip in clips
+                ) or "No clips were accepted in the first pass.")
+            )
+            response_schema = LOCAL_SELECTION_SCHEMA if use_compact_local_prompt else SCHEMA
+            try:
+                raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
+                refill = validate_clips(raw, refill_transcript, refill_options)
+            except LLMError as exc:
+                logger.warning("local clip selection recovery skipped: %s", exc)
+                refill = []
+            for candidate in refill:
+                selection_score = candidate.pop("_selection_score", candidate.get("score", 0.0))
+                candidate["overall_score"] = selection_score
+            candidates.extend(refill)
+            candidates.sort(
+                key=lambda item: _num(item.get("overall_score", item.get("score")), 0.0),
+                reverse=True,
+            )
+            clips = validate_clips(candidates, transcript, options)
+
+    if not clips:
+        raise ValueError(f"Clip selection failed: {last_error}")
 
     for clip in clips:
         clip.pop("_selection_score", None)
