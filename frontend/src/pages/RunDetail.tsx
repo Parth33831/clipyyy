@@ -855,6 +855,39 @@ export function RunDetailPage() {
         </div>
       </header>
 
+      {!data.options.campaign_mode && data.quality_summary.status !== 'pending' && (
+        <section
+          role={data.quality_summary.status === 'failed' ? 'alert' : 'status'}
+          className={
+            data.quality_summary.status === 'good'
+              ? 'rounded-lg border border-line bg-panel px-4 py-3'
+              : data.quality_summary.status === 'failed'
+                ? 'rounded-lg border border-bad/40 bg-bad-soft px-4 py-3'
+                : 'rounded-lg border border-acid/40 bg-acid/10 px-4 py-3'
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold">
+              {data.quality_summary.status === 'good'
+                ? 'Quality checks passed'
+                : data.quality_summary.status === 'failed'
+                  ? 'No usable clips produced'
+                  : 'Run finished with quality warnings'}
+            </p>
+            <span className="label text-muted">
+              {data.quality_summary.ready_count}/{data.quality_summary.requested_count} clips ready
+              {data.quality_summary.failed_count > 0 ? ' · ' + data.quality_summary.failed_count + ' failed' : ''}
+              {data.quality_summary.average_score != null ? ' · Avg. score ' + data.quality_summary.average_score.toFixed(1) + '/10' : ''}
+            </span>
+          </div>
+          {data.quality_summary.warnings.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted">
+              {data.quality_summary.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
+
       {data.options.campaign_mode && !busy && (
         <div className="grid items-start gap-5 lg:grid-cols-[190px_minmax(0,1fr)]">
           <nav aria-label="Campaign editor tools" className="z-10 flex gap-2 overflow-x-auto rounded-xl border border-line bg-surface p-2 lg:sticky lg:top-5 lg:flex-col lg:gap-1 lg:overflow-visible">
