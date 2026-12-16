@@ -27,6 +27,7 @@ from clipyyy.publish import BufferClient, PublishError, PublishMode, publish_cli
 from clipyyy.worker import Worker
 
 WEB_DIR = PACKAGE_DIR / "web"
+CAMPAIGN_MUSIC_EXTENSIONS = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus", ".wma", ".aiff"}
 
 DEFAULT_VIDEO_UPLOAD_LIMIT_BYTES = 50 * 1024**3
 DEFAULT_CAMPAIGN_MUSIC_UPLOAD_LIMIT_BYTES = 2 * 1024**3
@@ -286,6 +287,19 @@ def create_app(start_worker: bool = True) -> FastAPI:
         size_bytes = _save_limited_upload(file, target, MAX_VIDEO_UPLOAD_BYTES, "Video upload")
         return {"source": str(target), "name": name, "size_bytes": size_bytes}
 
+    @app.post("/api/uploads/campaign-music")
+    def upload_campaign_music(file: UploadFile) -> dict:
+        name = Path((file.filename or "campaign-music").replace("\\", "/")).name
+        is_audio = (file.content_type or "").startswith("audio/")
+        has_audio_extension = Path(name).suffix.lower() in CAMPAIGN_MUSIC_EXTENSIONS
+        if not is_audio and not has_audio_extension:
+            raise HTTPException(400, "Choose an audio file for campaign music.")
+        target = uploads_dir() / f"{db.new_id()}-{name}"
+        size_bytes = _save_limited_upload(
+            file, target, MAX_CAMPAIGN_MUSIC_UPLOAD_BYTES, "Campaign music upload"
+        )
+        return {"source": str(target), "name": name, "size_bytes": size_bytes}
+
     @app.put("/api/runs/{run_id}/campaign-lyrics")
     def update_campaign_lyrics(run_id: str, body: CampaignLyricsUpdate) -> dict:
         run = _run_or_404(run_id)
@@ -538,9 +552,8 @@ def create_app(start_worker: bool = True) -> FastAPI:
         if run["status"] in {"queued", "running"}:
             raise HTTPException(409, "Wait for the campaign run to finish before changing its music.")
         name = Path((file.filename or "campaign-music").replace("\\", "/")).name
-        allowed_extensions = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus", ".wma", ".aiff"}
         is_audio = (file.content_type or "").startswith("audio/")
-        has_audio_extension = Path(name).suffix.lower() in allowed_extensions
+        has_audio_extension = Path(name).suffix.lower() in CAMPAIGN_MUSIC_EXTENSIONS
         if not is_audio and not has_audio_extension:
             raise HTTPException(400, "Choose an audio file for campaign music.")
         target = uploads_dir() / f"{db.new_id()}-{name}"
