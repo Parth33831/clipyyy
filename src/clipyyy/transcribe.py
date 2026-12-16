@@ -125,7 +125,7 @@ def _subtitle_quality_issue(words: list[dict]) -> str | None:
     if len(words) < 5:
         return "fewer than five usable words"
 
-    tokens = [re.sub(r"[^\\w]", "", str(item.get("word", "")).casefold(), flags=re.UNICODE) for item in words]
+    tokens = [re.sub(r"[^\w]", "", str(item.get("word", "")).casefold(), flags=re.UNICODE) for item in words]
     tokens = [token for token in tokens if token]
     if len(tokens) < 5:
         return "fewer than five readable words"
