@@ -122,14 +122,8 @@ def group_caption_cues(
 
 def _subtitle_quality_issue(words: list[dict]) -> str | None:
     """Reject clearly unusable subtitle tracks before they influence clip selection."""
-    if len(words) < 5:
-        return "fewer than five usable words"
-
     tokens = [re.sub(r"[^\w]", "", str(item.get("word", "")).casefold(), flags=re.UNICODE) for item in words]
     tokens = [token for token in tokens if token]
-    if len(tokens) < 5:
-        return "fewer than five readable words"
-
     # Catch obvious rolling-caption loops, not ordinary repeated vocabulary.
     for width in range(2, min(7, len(tokens) // 3 + 1)):
         for index in range(len(tokens) - width * 3 + 1):
