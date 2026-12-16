@@ -289,7 +289,7 @@ def create_app(start_worker: bool = True) -> FastAPI:
 
     @app.post("/api/uploads/campaign-music")
     def upload_campaign_music(file: UploadFile) -> dict:
-        name = Path((file.filename or "campaign-music").replace("\\\\", "/")).name
+        name = Path((file.filename or "campaign-music").replace("\\", "/")).name
         is_audio = (file.content_type or "").startswith("audio/")
         has_audio_extension = Path(name).suffix.lower() in CAMPAIGN_MUSIC_EXTENSIONS
         if not is_audio and not has_audio_extension:
