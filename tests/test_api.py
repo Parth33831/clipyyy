@@ -257,6 +257,49 @@ def test_campaign_run_accepts_public_campaign_url_without_manual_brief(client):
     assert response.json()[0]["options"]["campaign_url"] == "https://campaign.example/details"
 
 
+def test_initial_campaign_music_upload_uses_dedicated_size_limit_and_sanitizes_name(
+    client, tmp_path, monkeypatch
+):
+    upload_dir = tmp_path / "uploads"
+    monkeypatch.setattr(api, "uploads_dir", lambda: upload_dir)
+    monkeypatch.setattr(api, "MAX_CAMPAIGN_MUSIC_UPLOAD_BYTES", 4)
+
+    response = client.post(
+        "/api/uploads/campaign-music",
+        files={"file": ("..\\\\..\\\\theme.mp3", b"12345", "audio/mpeg")},
+    )
+
+    assert response.status_code == 413
+    assert list(upload_dir.iterdir()) == []
+
+
+def test_initial_campaign_music_upload_accepts_audio_with_safe_filename(client, tmp_path, monkeypatch):
+    upload_dir = tmp_path / "uploads"
+    monkeypatch.setattr(api, "uploads_dir", lambda: upload_dir)
+    response = client.post(
+        "/api/uploads/campaign-music",
+        files={"file": ("..\\\\..\\\\theme.mp3", b"audio-data", "audio/mpeg")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "theme.mp3"
+    saved = Path(response.json()["source"])
+    assert saved.parent == upload_dir
+    assert saved.read_bytes() == b"audio-data"
+
+
+def test_initial_campaign_music_upload_rejects_non_audio_file(client, tmp_path, monkeypatch):
+    upload_dir = tmp_path / "uploads"
+    monkeypatch.setattr(api, "uploads_dir", lambda: upload_dir)
+    response = client.post(
+        "/api/uploads/campaign-music",
+        files={"file": ("notes.txt", b"not-music", "text/plain")},
+    )
+
+    assert response.status_code == 400
+    assert list(upload_dir.iterdir()) == []
+
+
 def test_campaign_music_upload_limit_rejects_oversized_file_and_keeps_run_unchanged(
     client, tmp_path, monkeypatch
 ):
