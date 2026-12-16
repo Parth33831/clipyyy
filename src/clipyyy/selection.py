@@ -261,36 +261,56 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
         candidate["rank"] = rank
     clips = validate_clips(candidates, transcript, options)
 
-    # Hosted models can make one focused refill pass whenever validation or overlap
-    # rejection leaves the requested count short, including ordinary single-window
-    # videos. Never repeat expensive CPU-only local inference just to fill a quota.
+    # If validation or overlap rejection leaves the result short, make one bounded
+    # refill request. For local CPU models this is deliberately one extra inference
+    # for the whole transcript, not one retry per window.
     is_local = getattr(getattr(llm, "provider", None), "local", False)
-    if len(clips) < int(options["clip_count"]) and not is_local:
-        for window in windows:
-            remaining = int(options["clip_count"]) - len(clips)
-            if remaining <= 0:
-                break
-            selected = clips
+    if len(clips) < int(options["clip_count"]):
+        selected = clips
+        if is_local:
             available = [
                 sentence
-                for sentence in window["sentences"]
+                for sentence in sentences
                 if not any(
                     float(sentence["start"]) < clip["end_seconds"]
                     and clip["start_seconds"] < float(sentence["end"])
                     for clip in selected
                 )
             ]
+            refill_windows = [{"sentences": available}]
+        else:
+            refill_windows = windows
+
+        for window in refill_windows:
+            remaining = int(options["clip_count"]) - len(clips)
+            if remaining <= 0:
+                break
+            available = [
+                sentence
+                for sentence in window["sentences"]
+                if not any(
+                    float(sentence["start"]) < clip["end_seconds"]
+                    and clip["start_seconds"] < float(sentence["end"])
+                    for clip in clips
+                )
+            ]
             if len(available) < 2:
                 continue
             refill_transcript = {**transcript, "sentences": available}
             refill_options = {**options, "clip_count": min(remaining, 3)}
-            system, user = build_prompt(source, refill_transcript, refill_options)
+            use_compact_local_prompt = is_local and not options.get("campaign_mode")
+            system, user = (
+                build_local_selection_prompt(source, refill_transcript, refill_options)
+                if use_compact_local_prompt
+                else build_prompt(source, refill_transcript, refill_options)
+            )
             user += (
                 "\n\nFind additional moments only. Do not reuse or overlap these selected intervals: "
-                + ", ".join(f"{clip['start_seconds']:.1f}-{clip['end_seconds']:.1f}s" for clip in selected)
+                + ", ".join(f"{clip['start_seconds']:.1f}-{clip['end_seconds']:.1f}s" for clip in clips)
             )
+            response_schema = LOCAL_SELECTION_SCHEMA if use_compact_local_prompt else SCHEMA
             try:
-                raw = llm.complete_json(system, user, SCHEMA, "clip_selection").get("clips", [])
+                raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
             except LLMError as exc:
                 logger.warning("clip selection refill skipped: %s", exc)
                 break
@@ -304,6 +324,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                 reverse=True,
             )
             clips = validate_clips(candidates, transcript, options)
+            if is_local:
+                break
 
     for clip in clips:
         clip.pop("_selection_score", None)
