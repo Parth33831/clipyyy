@@ -85,7 +85,9 @@ def test_requeue_only_touches_runs_of_dead_processes():
 
 
 
-def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monkeypatch, transcript):
+def test_pipeline_renders_real_uploaded_mp4_through_export_stages(
+    tmp_path, monkeypatch, transcript
+):
     import pytest
 
     from clipyyy.media import find_ffmpeg, has_audio, probe, run_ffmpeg
