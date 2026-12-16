@@ -135,6 +135,14 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
     assert result["caption_cues"] == [{"text": "यह एक हिंदी वाक्य है।", "start": 1.0, "end": 3.0}]
 
 
+def test_transcribe_subtitles_rejects_empty_caption_file(tmp_path):
+    path = tmp_path / "empty.hi.vtt"
+    path.write_text("WEBVTT\\n\\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="no usable captions"):
+        transcribe_subtitles(path)
+
+
 def test_transcribe_subtitles_rejects_repeated_caption_loop(tmp_path):
     path = tmp_path / "source.hi.vtt"
     path.write_text(
