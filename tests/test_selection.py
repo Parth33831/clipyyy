@@ -198,15 +198,16 @@ def test_long_local_selection_distributes_candidates_across_windows():
             {"start": float(i * 800), "end": float(i * 800 + 10), "text": f"topic {i}"} for i in range(5)
         ],
     }
-    llm = FakeLLM([{"clips": []} for _ in range(4)])
+    llm = FakeLLM([{"clips": []} for _ in range(5)])
     llm.provider = type("LocalProvider", (), {"local": True})()
 
     with pytest.raises(ValueError, match="Clip selection failed"):
         select_clips(llm, {"title": "Long talk"}, transcript, OPTIONS)
 
     # Five sparse transcript points fit into four 18-minute windows with 45s overlap.
-    assert llm.calls == 4
-    assert all("Return up to 2 distinct non-overlapping clips" in system for system, _ in llm.prompts)
+    assert llm.calls == 5
+    assert all("Return up to 2 distinct non-overlapping clips" in system for system, _ in llm.prompts[:4])
+    assert "Return up to 3 distinct non-overlapping clips" in llm.prompts[4][0]
 
 
 def test_selection_does_not_retry_non_retryable_llm_failure(transcript):
@@ -236,14 +237,14 @@ def test_local_model_timeout_aborts_all_remaining_windows():
     assert llm.calls == 1
 
 
-def test_local_model_invalid_output_is_not_retried(transcript):
-    llm = FakeLLM([{"clips": [{"rank": 1}]}])
+def test_local_model_invalid_output_gets_only_one_bounded_refill(transcript):
+    llm = FakeLLM([{"clips": [{"rank": 1}]}, {"clips": [{"rank": 1}]}])
     llm.provider = type("LocalProvider", (), {"local": True})()
 
     with pytest.raises(ValueError, match="Clip selection failed"):
         select_clips(llm, {"title": "x"}, transcript, OPTIONS)
 
-    assert llm.calls == 1
+    assert llm.calls == 2
 
 
 def test_snap_finishes_next_sentence_when_target_is_reached():
