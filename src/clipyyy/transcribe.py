@@ -201,6 +201,8 @@ def transcribe_subtitles(subtitle_path: Path) -> dict:
             previous_cue_tokens = original_tokens
             previous_cue_end = end
         index += 1
+    if not words:
+        raise ValueError("The downloaded Hindi subtitle file contained no usable captions.")
     quality_issue = _subtitle_quality_issue(words)
     if quality_issue:
         raise ValueError(f"The downloaded Hindi subtitles were unusable: {quality_issue}.")
