@@ -201,6 +201,7 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
     # Local CPU inference is expensive, so avoid repeating the same window request.
     # Hosted models retain retries for transient provider errors and malformed output.
     max_attempts = 1 if getattr(getattr(llm, "provider", None), "local", False) else MAX_ATTEMPTS
+    local_recovery_allowed = True
 
     # Keep the original single-call path for short videos. For long videos, ask for
     # a small shortlist per focused window, then rank all candidates together.
@@ -242,6 +243,9 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                     break
                 continue
             valid = validate_clips(raw, window_transcript, window_options)
+            if is_local and raw and not valid:
+                # Do not spend another local inference call on malformed or low-quality output.
+                local_recovery_allowed = False
             if valid:
                 # Keep only candidates that passed this window's timestamp/length checks.
                 for candidate in valid:
@@ -311,7 +315,7 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
     # CPU-local models get one recovery request across the transcript when the
     # first pass under-fills. Reusing accepted intervals is prohibited, and campaign
     # mode keeps its full creative brief/schema rather than the compact standard prompt.
-    if is_local and len(clips) < int(options["clip_count"]):
+    if is_local and local_recovery_allowed and len(clips) < int(options["clip_count"]):
         remaining = int(options["clip_count"]) - len(clips)
         available = [
             sentence
