@@ -315,12 +315,12 @@ export const api = {
   run: (id: string) => request<RunDetail>(`/api/runs/${id}`),
   createRuns: (sources: string[], options: ClipOptions) =>
     request<Run[]>('/api/runs', { method: 'POST', body: JSON.stringify({ sources, options }) }),
-  upload: (file: File, onProgress?: (loaded: number, total: number) => void) => {
+  upload: (file: File, onProgress?: (loaded: number, total: number) => void, endpoint = '/api/uploads') => {
     const form = new FormData()
     form.append('file', file)
     return new Promise<{ source: string; name: string }>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open('POST', '/api/uploads')
+      xhr.open('POST', endpoint)
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable) onProgress?.(event.loaded, event.total)
       }
