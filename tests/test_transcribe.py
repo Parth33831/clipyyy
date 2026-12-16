@@ -133,8 +133,9 @@ def test_transcribe_subtitles_converts_vtt_cues_to_timed_words(tmp_path):
 
 
 def test_transcribe_subtitles_rejects_repeated_caption_loop(tmp_path):
-    import pytest
     from clipyyy.transcribe import transcribe_subtitles
+
+    import pytest
 
     path = tmp_path / "source.hi.vtt"
     path.write_text(
