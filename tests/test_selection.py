@@ -72,6 +72,12 @@ def test_validate_falls_back_to_legacy_overall_score_without_new_components(tran
     assert result[0]["score"] == 8.0
 
 
+def test_validate_rejects_candidates_below_minimum_quality_score(transcript):
+    result = validate_clips([raw(0, 20, overall_score=4.9)], transcript, OPTIONS)
+
+    assert result == []
+
+
 def test_validate_bounds_virality_component_scores(transcript):
     clip = raw(
         0,
@@ -138,10 +144,12 @@ class FakeLLM:
         self.responses = list(responses)
         self.calls = 0
         self.prompts = []
+        self.schemas = []
 
     def complete_json(self, system, user, schema, name):
         self.calls += 1
         self.prompts.append((system, user))
+        self.schemas.append(schema)
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -196,15 +204,16 @@ def test_long_local_selection_distributes_candidates_across_windows():
             {"start": float(i * 800), "end": float(i * 800 + 10), "text": f"topic {i}"} for i in range(5)
         ],
     }
-    llm = FakeLLM([{"clips": []} for _ in range(4)])
+    llm = FakeLLM([{"clips": []} for _ in range(5)])
     llm.provider = type("LocalProvider", (), {"local": True})()
 
     with pytest.raises(ValueError, match="Clip selection failed"):
         select_clips(llm, {"title": "Long talk"}, transcript, OPTIONS)
 
     # Five sparse transcript points fit into four 18-minute windows with 45s overlap.
-    assert llm.calls == 4
-    assert all("Select exactly 2 non-overlapping clips" in system for system, _ in llm.prompts)
+    assert llm.calls == 5
+    assert all("Return up to 2 distinct non-overlapping clips" in system for system, _ in llm.prompts[:4])
+    assert "Return up to 3 distinct non-overlapping clips" in llm.prompts[4][0]
 
 
 def test_selection_does_not_retry_non_retryable_llm_failure(transcript):
@@ -442,3 +451,76 @@ def test_validate_removes_hashtags_not_grounded_in_spoken_words():
 
     assert len(result) == 1
     assert result[0]["hashtags"] == ["#discipline"]
+
+
+class LocalFakeLLM(FakeLLM):
+    provider = type("LocalProvider", (), {"local": True})()
+
+
+def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
+    llm = LocalFakeLLM(
+        [{"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]}]
+    )
+
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 1}
+    )
+
+    assert llm.calls == 1
+    assert "Return up to 1 distinct non-overlapping clips" in llm.prompts[0][0]
+    assert "post_title" not in str(llm.schemas[0])
+    assert result["clips"][0]["title"]
+    assert result["clips"][0]["post_title"]
+    assert result["clips"][0]["caption"]
+    assert "sentence" in result["clips"][0]["caption"]
+
+
+def test_local_campaign_selection_keeps_campaign_requirements(transcript):
+    llm = LocalFakeLLM([{"clips": [raw(0, 20)]}])
+    options = {
+        **OPTIONS,
+        "clip_count": 1,
+        "campaign_mode": True,
+        "campaign_brief": "Use only emotional scenes and preserve the campaign message.",
+    }
+
+    result = select_clips(llm, {"title": "Campaign"}, transcript, options)
+
+    assert len(result["clips"]) == 1
+    assert "CAMPAIGN REQUIREMENTS (highest priority)" in llm.prompts[0][0]
+    assert "post_title" in str(llm.schemas[0])
+
+
+def test_local_selection_recovers_one_missing_clip_with_one_extra_call(transcript):
+    llm = LocalFakeLLM(
+        [
+            {"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]},
+            {"clips": [{"rank": 1, "start_seconds": 36, "end_seconds": 55, "overall_score": 7.5}]},
+        ]
+    )
+
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 2}
+    )
+
+    assert len(result["clips"]) == 2
+    assert llm.calls == 2
+    assert "Find additional moments only" in llm.prompts[1][1]
+    assert "0.0-21.9s" in llm.prompts[1][1]
+
+
+def test_local_selection_recovers_when_first_pass_returns_no_candidates(transcript):
+    llm = LocalFakeLLM(
+        [
+            {"clips": []},
+            {"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]},
+        ]
+    )
+
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 60}, transcript, {**OPTIONS, "clip_count": 1}
+    )
+
+    assert len(result["clips"]) == 1
+    assert llm.calls == 2
+    assert "No clips were accepted in the first pass" in llm.prompts[1][1]

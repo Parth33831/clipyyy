@@ -21,6 +21,7 @@ WINDOW_SECONDS = 18 * 60
 WINDOW_OVERLAP_SECONDS = 45
 # A short overrun lets a clip finish its final sentence instead of cutting off at the target.
 MAX_SENTENCE_OVERRUN_SECONDS = 8.0
+MIN_ACCEPTABLE_CLIP_SCORE = 5.0
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -61,6 +62,31 @@ SCHEMA: dict[str, Any] = {
                     "clarity_score",
                     "overall_score",
                 ],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["clips"],
+    "additionalProperties": False,
+}
+
+
+# Local CPU models only need to identify moments. Posting copy is derived from validated speech.
+LOCAL_SELECTION_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "clips": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "rank": {"type": "integer"},
+                    "start_seconds": {"type": "number"},
+                    "end_seconds": {"type": "number"},
+                    "overall_score": {"type": "number"},
+                    "rationale": {"type": "string"},
+                },
+                "required": ["rank", "start_seconds", "end_seconds", "overall_score"],
                 "additionalProperties": False,
             },
         }
@@ -117,6 +143,32 @@ def build_prompt(source: dict, transcript: dict, options: dict) -> tuple[str, st
     return system, user
 
 
+def build_local_selection_prompt(source: dict, transcript: dict, options: dict) -> tuple[str, str]:
+    """Compact prompt for CPU-only Ollama: select moments, not posting metadata."""
+    system = (
+        "You are an expert short-form video editor. Select the strongest self-contained moments "
+        "for vertical social video. Prioritize an immediate hook, a complete thought, useful or "
+        "emotionally compelling content, and a satisfying ending. Avoid introductions, outros, "
+        "repetition, sponsor reads, and context-free fragments. Use only transcript timestamps; "
+        "never invent content. Return JSON matching the schema. Rank best first. Score honestly 0-10. "
+        f"Return up to {int(options['clip_count'])} distinct non-overlapping clips, each "
+        f"{_fmt(options['min_seconds'])}-"
+        f"{_fmt(float(options['max_seconds']) + MAX_SENTENCE_OVERRUN_SECONDS)} "
+        "seconds. Include the next sentence when needed to finish a thought.\n"
+    )
+    if options.get("instructions"):
+        system += f"Creator instructions: {options['instructions'].strip()}\n"
+    lines = "\n".join(
+        f"[{item['start']:.1f}-{item['end']:.1f}] {item['text']}" for item in transcript["sentences"]
+    )
+    user = (
+        f"Video: {source.get('title') or 'Untitled'}; "
+        f"duration: {source.get('duration_seconds', 0):.0f}s; language: {transcript.get('language')}\n"
+        "Find the strongest moments in this transcript:\n" + lines
+    )
+    return system, user
+
+
 def _windows(sentences: list[dict]) -> list[dict]:
     """Split long transcripts into overlapping time windows while keeping original timestamps."""
     if not sentences:
@@ -149,6 +201,7 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
     # Local CPU inference is expensive, so avoid repeating the same window request.
     # Hosted models retain retries for transient provider errors and malformed output.
     max_attempts = 1 if getattr(getattr(llm, "provider", None), "local", False) else MAX_ATTEMPTS
+    local_recovery_allowed = True
 
     # Keep the original single-call path for short videos. For long videos, ask for
     # a small shortlist per focused window, then rank all candidates together.
@@ -165,10 +218,17 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             min(3, (int(options["clip_count"]) + len(windows) - 1) // len(windows) + 1),
         )
         window_options = {**options, "clip_count": window_count} if len(windows) > 1 else options
-        system, user = build_prompt(source, window_transcript, window_options)
+        is_local = getattr(getattr(llm, "provider", None), "local", False)
+        use_compact_local_prompt = is_local and not options.get("campaign_mode")
+        system, user = (
+            build_local_selection_prompt(source, window_transcript, window_options)
+            if use_compact_local_prompt
+            else build_prompt(source, window_transcript, window_options)
+        )
+        response_schema = LOCAL_SELECTION_SCHEMA if use_compact_local_prompt else SCHEMA
         for attempt in range(1, max_attempts + 1):
             try:
-                raw = llm.complete_json(system, user, SCHEMA, "clip_selection").get("clips", [])
+                raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
             except LLMError as exc:
                 last_error = str(exc)
                 logger.warning("clip selection attempt %d failed: %s", attempt, exc)
@@ -183,6 +243,9 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                     break
                 continue
             valid = validate_clips(raw, window_transcript, window_options)
+            if is_local and raw and not valid:
+                # Do not spend another local inference call on malformed or low-quality output.
+                local_recovery_allowed = False
             if valid:
                 # Keep only candidates that passed this window's timestamp/length checks.
                 for candidate in valid:
@@ -190,12 +253,14 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                     candidate["overall_score"] = selection_score
                 candidates.extend(valid)
                 break
-            last_error = "the model did not suggest a clip within the requested length"
+            last_error = (
+                f"no candidate passed the transcript, timing, and minimum "
+                f"{MIN_ACCEPTABLE_CLIP_SCORE:.1f}/10 quality checks"
+            )
             logger.warning("clip selection attempt %d: %s", attempt, last_error)
 
-    if not candidates:
-        raise ValueError(f"Clip selection failed: {last_error}")
-
+    # An empty first pass is still eligible for the single bounded local recovery
+    # request below. Hosted providers keep their existing refill behavior.
     # Compare scores across windows so the final clips are the strongest, not merely
     # the first moments returned by the model. validate_clips removes overlaps globally.
     candidates.sort(key=lambda item: _num(item.get("overall_score", item.get("score")), 0.0), reverse=True)
@@ -246,6 +311,53 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
                 reverse=True,
             )
             clips = validate_clips(candidates, transcript, options)
+
+    # CPU-local models get one recovery request across the transcript when the
+    # first pass under-fills. Reusing accepted intervals is prohibited, and campaign
+    # mode keeps its full creative brief/schema rather than the compact standard prompt.
+    if is_local and local_recovery_allowed and len(clips) < int(options["clip_count"]):
+        remaining = int(options["clip_count"]) - len(clips)
+        available = [
+            sentence
+            for sentence in sentences
+            if not any(
+                float(sentence["start"]) < clip["end_seconds"]
+                and clip["start_seconds"] < float(sentence["end"])
+                for clip in clips
+            )
+        ]
+        if len(available) >= 2:
+            refill_transcript = {**transcript, "sentences": available}
+            refill_options = {**options, "clip_count": remaining}
+            use_compact_local_prompt = not options.get("campaign_mode")
+            system, user = (
+                build_local_selection_prompt(source, refill_transcript, refill_options)
+                if use_compact_local_prompt
+                else build_prompt(source, refill_transcript, refill_options)
+            )
+            user += "\n\nFind additional moments only. Do not reuse or overlap these selected intervals: " + (
+                ", ".join(f"{clip['start_seconds']:.1f}-{clip['end_seconds']:.1f}s" for clip in clips)
+                or "No clips were accepted in the first pass."
+            )
+            response_schema = LOCAL_SELECTION_SCHEMA if use_compact_local_prompt else SCHEMA
+            try:
+                raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
+                refill = validate_clips(raw, refill_transcript, refill_options)
+            except LLMError as exc:
+                logger.warning("local clip selection recovery skipped: %s", exc)
+                refill = []
+            for candidate in refill:
+                selection_score = candidate.pop("_selection_score", candidate.get("score", 0.0))
+                candidate["overall_score"] = selection_score
+            candidates.extend(refill)
+            candidates.sort(
+                key=lambda item: _num(item.get("overall_score", item.get("score")), 0.0),
+                reverse=True,
+            )
+            clips = validate_clips(candidates, transcript, options)
+
+    if not clips:
+        raise ValueError(f"Clip selection failed: {last_error}")
 
     for clip in clips:
         clip.pop("_selection_score", None)
@@ -407,14 +519,20 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
         if not (min_s - 0.5 <= end - start <= max_s + MAX_SENTENCE_OVERRUN_SECONDS + 0.5):
             continue
         clip_transcript = excerpt(start, end, sentences)
-        # Do not turn obvious Whisper repetition loops into apparently high-scoring clips.
-        if _repetition_ratio(clip_transcript) > 0.28:
+        # Reject weak candidates instead of exporting them as finished clips.
+        repetition = _repetition_ratio(clip_transcript)
+        if repetition > 0.28:
+            continue
+        clip_score = round(_combined_virality_score(item) * (1.0 - min(0.35, repetition)), 2)
+        if clip_score < MIN_ACCEPTABLE_CLIP_SCORE:
             continue
         if any(start < c["end_seconds"] and c["start_seconds"] < end for c in accepted):
             continue
 
         title = str(item.get("title", "")).strip()
-        post_title = str(item.get("post_title", "")).strip()
+        if not title:
+            title = _extractive_copy(clip_transcript, 90).title() or f"Clip {len(accepted) + 1}"
+        post_title = str(item.get("post_title", "")).strip() or title
         hashtags, caption = clean_hashtags(item.get("hashtags"), str(item.get("caption", "")))
         # A hashtag must contain words actually present in the selected speech.
         # Never publish unrelated model guesses such as #MyCar on an interview clip.
@@ -434,20 +552,13 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                 "end_seconds": round(end, 3),
                 "title": title or f"Clip {len(accepted) + 1}",
                 "post_title": post_title[:100],
-                "caption": clean_caption(caption),
+                "caption": clean_caption(caption) or clean_caption(_extractive_copy(clip_transcript, 197)),
                 "hashtags": hashtags,
                 "broll_queries": [
                     str(q).strip() for q in (item.get("broll_queries") or []) if str(q).strip()
                 ][:8],
                 "rationale": str(item.get("rationale", "")).strip(),
-                "score": min(
-                    8.5,
-                    round(
-                        _combined_virality_score(item)
-                        * (1.0 - min(0.35, _repetition_ratio(clip_transcript))),
-                        2,
-                    ),
-                ),
+                "score": min(8.5, clip_score),
                 # Preserve the uncapped model score for cross-window ranking. The
                 # displayed score remains calibrated/capped for the UI.
                 "_selection_score": _combined_virality_score(item),
