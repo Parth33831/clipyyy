@@ -201,6 +201,12 @@ def test_uploaded_source_runs_through_pipeline_and_exports_clips(client, tmp_pat
     assert detail.json()["status"] == "completed"
     assert all(stage["status"] == "done" for stage in detail.json()["stages"])
     assert detail.json()["clips"][0]["status"] == "ready"
+    quality = detail.json()["quality_summary"]
+    assert quality["status"] == "warning"
+    assert quality["ready_count"] == 1
+    assert quality["requested_count"] == 3
+    listed_run = next(item for item in client.get("/api/runs").json() if item["id"] == run_id)
+    assert listed_run["quality_status"] == "warning"
 
     exported = client.get(f"/api/runs/{run_id}/download")
     assert exported.status_code == 200
@@ -215,6 +221,47 @@ def test_uploaded_source_runs_through_pipeline_and_exports_clips(client, tmp_pat
 
 def test_buffer_without_key(client):
     assert client.get("/api/buffer/channels").status_code == 400
+
+
+def test_runs_dashboard_reports_partial_render_failures(client):
+    run = db.create_run("local.mp4", {"clip_count": 2}, status="completed")
+    db.replace_clips(
+        run["id"],
+        [
+            {
+                "rank": 1,
+                "start_seconds": 0,
+                "end_seconds": 20,
+                "title": "Ready",
+                "post_title": "Ready",
+                "caption": "Ready clip",
+                "hashtags": [],
+                "rationale": "",
+                "score": 7.0,
+                "transcript": "Ready clip",
+                "status": "ready",
+            },
+            {
+                "rank": 2,
+                "start_seconds": 30,
+                "end_seconds": 50,
+                "title": "Failed",
+                "post_title": "Failed",
+                "caption": "Failed clip",
+                "hashtags": [],
+                "rationale": "",
+                "score": 6.0,
+                "transcript": "Failed clip",
+                "status": "failed",
+            },
+        ],
+    )
+
+    listed = next(item for item in client.get("/api/runs").json() if item["id"] == run["id"])
+
+    assert listed["clip_count"] == 1
+    assert listed["failed_clip_count"] == 1
+    assert listed["quality_status"] == "warning"
 
 
 def test_run_detail_reports_stage_elapsed_time(client):
