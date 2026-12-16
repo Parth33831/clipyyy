@@ -499,9 +499,7 @@ def test_local_selection_makes_one_bounded_refill_for_missing_clips():
         ]
     )
 
-    result = select_clips(
-        llm, {"title": "Podcast", "duration_seconds": 120}, transcript, OPTIONS
-    )
+    result = select_clips(llm, {"title": "Podcast", "duration_seconds": 120}, transcript, OPTIONS)
 
     assert len(result["clips"]) == 2
     assert {clip["start_seconds"] for clip in result["clips"]} == {0.0, 30.0}
