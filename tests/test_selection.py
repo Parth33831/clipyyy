@@ -429,6 +429,20 @@ def test_validate_penalizes_clips_ending_with_an_unfinished_connector():
     assert result[0]["score"] == 7.25
 
 
+def test_validate_penalizes_unfinished_hindi_connector():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "यह एक पूरा और उपयोगी विचार है।"},
+            {"start": 10.0, "end": 20.0, "text": "यह इसलिए महत्वपूर्ण है क्योंकि"},
+        ]
+    }
+
+    result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
+
+    assert len(result) == 1
+    assert result[0]["score"] == 7.25
+
+
 def test_validate_applies_smaller_penalty_to_continuation_opening():
     transcript = {
         "sentences": [
