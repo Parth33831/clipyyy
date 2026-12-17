@@ -105,6 +105,21 @@ def chunk_words(words: list[dict], style: CaptionStyle) -> list[list[dict]]:
     return chunks
 
 
+def _wrap_caption_cue(text: str, style: CaptionStyle) -> str:
+    """Wrap a phrase-level cue for portrait screens without inventing word timings."""
+    lines: list[str] = []
+    current: list[str] = []
+    for word in text.split():
+        candidate = " ".join([*current, word])
+        if current and (len(current) >= style.max_words or len(candidate) > style.max_chars):
+            lines.append(" ".join(current))
+            current = []
+        current.append(word)
+    if current:
+        lines.append(" ".join(current))
+    return r"\N".join(_escape(line) for line in lines)
+
+
 def emphasis_index(chunk: list[dict]) -> int | None:
     candidates = [
         (i, _display(w["word"], "lower"))
@@ -153,10 +168,9 @@ def write_ass(
             if end - start < 0.02:
                 continue
             text = _display(str(cue["text"]), style.case)
+            wrapped = _wrap_caption_cue(text, style)
             # Keep the provider's actual cue interval; do not fake word timings.
-            lines.append(
-                f"Dialogue: 0,{_ts(start)},{_ts(end)},Default,,0,0,0,,{{\\fad(80,80)}}{_escape(text)}"
-            )
+            lines.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},Default,,0,0,0,,{{\\fad(80,80)}}{wrapped}")
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
 
