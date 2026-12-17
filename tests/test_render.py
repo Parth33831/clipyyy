@@ -1060,7 +1060,6 @@ def test_broll_speaker_fit_fallback_uses_blurred_background(monkeypatch, tmp_pat
     assert "color=black" not in speaker_segment
 
 
-
 def test_render_real_broll_segments_with_speaker_audio(tmp_path):
     from clipyyy.render import render_clip
 
