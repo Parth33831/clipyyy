@@ -123,3 +123,54 @@ def test_plan_crop_uses_full_frame_fallback_for_long_face_detection_gap(monkeypa
     assert plan["crop_mode"] == "fit"
     assert plan["crop_boxes"] == []
     assert "more than 2 seconds" in plan["note"]
+
+
+
+def test_plan_crop_uses_full_frame_when_detector_returns_no_samples(monkeypatch, tmp_path):
+    import clipyyy.reframe as reframe
+
+    monkeypatch.setattr(reframe, "probe", lambda path: (1920, 1080, 60.0))
+    monkeypatch.setattr(reframe, "sample_faces", lambda *args: [])
+
+    plan = reframe.plan_crop(tmp_path / "source.mp4", 9 / 16)
+
+    assert plan == {
+        "crop_mode": "fit",
+        "crop_boxes": [],
+        "note": "face detector unavailable",
+    }
+
+
+def test_plan_crop_uses_full_frame_when_face_detection_is_unreliable(monkeypatch, tmp_path):
+    import clipyyy.reframe as reframe
+
+    face = Face(0.72, 0.2, 0.12, 0.18)
+    monkeypatch.setattr(reframe, "probe", lambda path: (1920, 1080, 60.0))
+    monkeypatch.setattr(
+        reframe,
+        "sample_faces",
+        lambda *args: [(float(i), face if i % 3 == 0 else None) for i in range(12)],
+    )
+
+    plan = reframe.plan_crop(tmp_path / "source.mp4", 9 / 16)
+
+    assert plan["crop_mode"] == "fit"
+    assert plan["crop_boxes"] == []
+    assert "faces found in 4/12 frames" in plan["note"]
+
+
+def test_plan_crop_falls_back_when_face_detector_raises(monkeypatch, tmp_path):
+    import clipyyy.reframe as reframe
+
+    monkeypatch.setattr(reframe, "probe", lambda path: (1920, 1080, 60.0))
+
+    def fail_detection(*args):
+        raise RuntimeError("model download unavailable")
+
+    monkeypatch.setattr(reframe, "sample_faces", fail_detection)
+
+    plan = reframe.plan_crop(tmp_path / "source.mp4", 9 / 16)
+
+    assert plan["crop_mode"] == "fit"
+    assert plan["crop_boxes"] == []
+    assert plan["note"] == "face tracking unavailable"
