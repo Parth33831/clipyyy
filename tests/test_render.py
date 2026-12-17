@@ -1058,3 +1058,103 @@ def test_broll_speaker_fit_fallback_uses_blurred_background(monkeypatch, tmp_pat
     assert "boxblur=24:12" in speaker_segment
     assert "overlay=(W-w)/2:(H-h)/2" in speaker_segment
     assert "color=black" not in speaker_segment
+
+
+
+def test_render_real_broll_segments_with_speaker_audio(tmp_path):
+    from clipyyy.render import render_clip
+
+    source = tmp_path / "source.mp4"
+    speaker = tmp_path / "speaker.mp4"
+    broll = tmp_path / "broll.mp4"
+    run_ffmpeg(
+        [
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=320x180:rate=24:duration=6",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=6",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(source),
+        ]
+    )
+    run_ffmpeg(
+        [
+            "-i",
+            str(source),
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(speaker),
+        ]
+    )
+    run_ffmpeg(
+        [
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=320x180:r=24:d=2",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(broll),
+        ]
+    )
+
+    output = tmp_path / "broll-export.mp4"
+    work_dir = tmp_path / "work"
+    crop_boxes = center_plan(320, 180, 9 / 16, None)["crop_boxes"]
+    clip = {
+        "start_seconds": 0.0,
+        "end_seconds": 6.0,
+        "windows": [
+            {"index": 0, "type": "speaker", "start": 0.0, "end": 2.0},
+            {
+                "index": 1,
+                "type": "broll",
+                "broll_path": str(broll),
+                "duration": 2.0,
+            },
+            {"index": 2, "type": "speaker", "start": 4.0, "end": 6.0},
+        ],
+    }
+
+    render_clip(
+        source_video=source,
+        clip=clip,
+        prepared={
+            "speaker_path": str(speaker),
+            "crop_mode": "center",
+            "crop_boxes": crop_boxes,
+        },
+        words=[],
+        work_dir=work_dir,
+        output=output,
+        size=(270, 480),
+        caption_style=None,
+    )
+
+    width, height, duration = probe(output)
+    assert (width, height) == (270, 480)
+    assert duration == pytest.approx(6.0, abs=0.3)
+    assert has_audio(output)
+    assert (work_dir / "segments" / "001.mp4").is_file()
