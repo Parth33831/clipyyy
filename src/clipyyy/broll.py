@@ -31,9 +31,18 @@ def fill_broll(timeline: dict, work_dir: Path, api_key: str, orientation: str) -
                 if video is None:
                     window.update(type="speaker", note="no stock match")
                     continue
-                used.add(video["id"])
                 path = work_dir / f"broll-{clip['rank']:02d}-{window['index']:02d}.mp4"
-                _download(video["url"], path)
+                try:
+                    _download(video["url"], path)
+                except (httpx.HTTPError, OSError) as exc:
+                    logger.warning("Pexels download failed for B-roll window %s: %s", window["index"], exc)
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError as cleanup_error:
+                        logger.warning("Could not remove partial B-roll file %s: %s", path, cleanup_error)
+                    window.update(type="speaker", note="B-roll download failed")
+                    continue
+                used.add(video["id"])
                 window.update(
                     broll_path=str(path),
                     broll_credit=f"Video by {video['author']} on Pexels",
