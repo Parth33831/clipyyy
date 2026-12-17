@@ -127,7 +127,6 @@ def test_plan_crop_uses_full_frame_fallback_for_long_face_detection_gap(monkeypa
     assert "more than 2 seconds" in plan["note"]
 
 
-
 def test_prepare_broll_speaker_intermediate_with_real_ffmpeg(tmp_path):
     import pytest
 
