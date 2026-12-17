@@ -63,7 +63,12 @@ def transcribe(video_path: Path, work_dir: Path, model_size: str, language: str 
                     "select the correct language before retrying."
                 )
 
-        return {"language": detected, "model": model_size, "words": words, "sentences": group_sentences(words)}
+        return {
+            "language": detected,
+            "model": model_size,
+            "words": words,
+            "sentences": group_sentences(words),
+        }
     finally:
         # Failed decode/model attempts must not leave large temporary WAVs in run storage.
         audio_path.unlink(missing_ok=True)
