@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import unicodedata
 from string import Template
 from typing import Any
 
@@ -378,7 +379,15 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
 
 def _boundary_fragment_penalty(text: str) -> float:
     """Penalize obvious sentence fragments at clip edges without rejecting the clip."""
-    words = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
+    words = [
+        "".join(
+            char
+            for char in token.casefold()
+            if unicodedata.category(char)[0] in {"L", "M", "N"}
+        )
+        for token in text.split()
+    ]
+    words = [word for word in words if word]
     if not words:
         return 0.0
 
