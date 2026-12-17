@@ -148,9 +148,7 @@ def test_plan_crop_uses_full_frame_when_face_detection_is_unreliable(monkeypatch
     monkeypatch.setattr(
         reframe,
         "sample_faces",
-        lambda *args: [
-            (float(i), face if i % 3 == 0 else None) for i in range(12)
-        ],
+        lambda *args: [(float(i), face if i % 3 == 0 else None) for i in range(12)],
     )
 
     plan = reframe.plan_crop(tmp_path / "source.mp4", 9 / 16)
