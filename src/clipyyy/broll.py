@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import logging
+import subprocess
 from pathlib import Path
 
 import httpx
+
+from clipyyy.media import probe
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +34,31 @@ def fill_broll(timeline: dict, work_dir: Path, api_key: str, orientation: str) -
                 if video is None:
                     window.update(type="speaker", note="no stock match")
                     continue
-                used.add(video["id"])
                 path = work_dir / f"broll-{clip['rank']:02d}-{window['index']:02d}.mp4"
-                _download(video["url"], path)
+                try:
+                    _download(video["url"], path)
+                    width, height, duration = probe(path)
+                    if width <= 0 or height <= 0 or duration <= 0:
+                        raise ValueError("downloaded file has no usable video stream")
+                except (
+                    httpx.HTTPError,
+                    OSError,
+                    RuntimeError,
+                    subprocess.SubprocessError,
+                    ValueError,
+                ) as exc:
+                    logger.warning(
+                        "Pexels download or validation failed for B-roll window %s: %s",
+                        window["index"],
+                        exc,
+                    )
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError as cleanup_error:
+                        logger.warning("Could not remove partial B-roll file %s: %s", path, cleanup_error)
+                    window.update(type="speaker", note="B-roll download failed")
+                    continue
+                used.add(video["id"])
                 window.update(
                     broll_path=str(path),
                     broll_credit=f"Video by {video['author']} on Pexels",
@@ -61,22 +86,46 @@ def _search(client: httpx.Client, query: str, orientation: str) -> list[dict]:
     except httpx.HTTPError as exc:
         logger.warning("Pexels search failed for %r: %s", query, exc)
         return []
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        logger.warning("Pexels returned invalid JSON for %r: %s", query, exc)
+        return []
+    if not isinstance(payload, dict) or not isinstance(payload.get("videos"), list):
+        logger.warning("Pexels returned an unexpected search response for %r", query)
+        return []
+
     results = []
-    for item in response.json().get("videos", []):
-        files = sorted(
-            (f for f in item.get("video_files", []) if f.get("link") and f.get("width")),
-            key=lambda f: (abs(int(f["width"]) - 1080), -int(f["width"])),
+    for item in payload["videos"]:
+        if not isinstance(item, dict) or not isinstance(item.get("video_files"), list):
+            continue
+        files = []
+        for video_file in item["video_files"]:
+            if not isinstance(video_file, dict) or not video_file.get("link"):
+                continue
+            try:
+                width = int(video_file.get("width") or 0)
+            except (TypeError, ValueError):
+                continue
+            if width > 0:
+                files.append((video_file, width))
+        files.sort(key=lambda entry: (abs(entry[1] - 1080), -entry[1]))
+        if not files or item.get("id") is None:
+            continue
+        try:
+            duration = float(item.get("duration") or 0)
+        except (TypeError, ValueError):
+            continue
+        user = item.get("user") if isinstance(item.get("user"), dict) else {}
+        results.append(
+            {
+                "id": item["id"],
+                "duration": duration,
+                "url": files[0][0]["link"],
+                "author": user.get("name", "Pexels"),
+                "page": item.get("url", ""),
+            }
         )
-        if files:
-            results.append(
-                {
-                    "id": item["id"],
-                    "duration": float(item.get("duration") or 0),
-                    "url": files[0]["link"],
-                    "author": (item.get("user") or {}).get("name", "Pexels"),
-                    "page": item.get("url", ""),
-                }
-            )
     return results
 
 
