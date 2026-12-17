@@ -165,3 +165,47 @@ def test_transcribe_subtitles_deduplicates_overlapping_cue_text(tmp_path):
         {"text": "यह बहुत सुंदर नाम है", "start": 1.0, "end": 2.5},
         {"text": "परजवेरेंस", "start": 2.5, "end": 4.5},
     ]
+
+
+def test_transcribe_removes_temporary_audio_when_whisper_fails(tmp_path, monkeypatch):
+    import pytest
+
+    audio_path = tmp_path / "audio.wav"
+
+    def fake_ffmpeg(args):
+        audio_path.write_bytes(b"temporary audio")
+
+    monkeypatch.setattr(transcription, "run_ffmpeg", fake_ffmpeg)
+    monkeypatch.setattr(transcription, "load_wav", lambda path: [])
+    monkeypatch.setattr(
+        transcription,
+        "_run_whisper",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("transcription failed")),
+    )
+
+    with pytest.raises(ValueError, match="transcription failed"):
+        transcription.transcribe(tmp_path / "source.mp4", tmp_path, "base")
+
+    assert not audio_path.exists()
+
+
+def test_transcribe_music_removes_temporary_audio_when_whisper_fails(tmp_path, monkeypatch):
+    import pytest
+
+    audio_path = tmp_path / "music-audio.wav"
+
+    def fake_ffmpeg(args):
+        audio_path.write_bytes(b"temporary audio")
+
+    monkeypatch.setattr(transcription, "run_ffmpeg", fake_ffmpeg)
+    monkeypatch.setattr(transcription, "load_wav", lambda path: [])
+    monkeypatch.setattr(
+        transcription,
+        "_run_whisper",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("transcription failed")),
+    )
+
+    with pytest.raises(ValueError, match="transcription failed"):
+        transcription.transcribe_music(tmp_path / "music.mp3", tmp_path, "base")
+
+    assert not audio_path.exists()

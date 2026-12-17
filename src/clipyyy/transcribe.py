@@ -33,37 +33,45 @@ def _hindi_script_mismatch(words: list[dict], language: str | None) -> bool:
 
 def transcribe(video_path: Path, work_dir: Path, model_size: str, language: str = "auto") -> dict:
     audio_path = work_dir / "audio.wav"
-    run_ffmpeg(
-        ["-i", str(video_path), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(audio_path)]
-    )
-    audio = load_wav(audio_path)
-    lang = None if language in ("", "auto") else language
-    device, compute_type = "auto", "default"
     try:
-        words, detected = _run_whisper(audio, model_size, lang, device, compute_type)
-    except RuntimeError as exc:
-        # A GPU without the CUDA libraries faster-whisper expects: fall back to the CPU.
-        if not any(k in str(exc).lower() for k in ("cuda", "cublas", "cudnn")):
-            raise
-        logger.warning("GPU transcription unavailable (%s); using the CPU", exc)
-        device, compute_type = "cpu", "int8"
-        words, detected = _run_whisper(audio, model_size, lang, device, compute_type)
+        run_ffmpeg(
+            ["-i", str(video_path), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(audio_path)]
+        )
+        audio = load_wav(audio_path)
+        lang = None if language in ("", "auto") else language
+        device, compute_type = "auto", "default"
+        try:
+            words, detected = _run_whisper(audio, model_size, lang, device, compute_type)
+        except RuntimeError as exc:
+            # A GPU without the CUDA libraries faster-whisper expects: fall back to the CPU.
+            if not any(k in str(exc).lower() for k in ("cuda", "cublas", "cudnn")):
+                raise
+            logger.warning("GPU transcription unavailable (%s); using the CPU", exc)
+            device, compute_type = "cpu", "int8"
+            words, detected = _run_whisper(audio, model_size, lang, device, compute_type)
 
-    # Hindi is normally written in Devanagari. Whisper occasionally reports Hindi
-    # while emitting Urdu/Arabic script; retry once with Hindi explicitly selected
-    # rather than letting corrupted text drive clip selection and captions.
-    if _hindi_script_mismatch(words, detected):
-        logger.warning("Hindi detected with Urdu/Arabic-script output; retrying with Hindi forced")
-        words, detected = _run_whisper(audio, model_size, "hi", device, compute_type)
+        # Hindi is normally written in Devanagari. Whisper occasionally reports Hindi
+        # while emitting Urdu/Arabic script; retry once with Hindi explicitly selected
+        # rather than letting corrupted text drive clip selection and captions.
         if _hindi_script_mismatch(words, detected):
-            raise ValueError(
-                "Hindi speech was detected, but transcription remained in Urdu/Arabic script "
-                "after a Hindi retry. No clips were generated; check the source language or "
-                "select the correct language before retrying."
-            )
+            logger.warning("Hindi detected with Urdu/Arabic-script output; retrying with Hindi forced")
+            words, detected = _run_whisper(audio, model_size, "hi", device, compute_type)
+            if _hindi_script_mismatch(words, detected):
+                raise ValueError(
+                    "Hindi speech was detected, but transcription remained in Urdu/Arabic script "
+                    "after a Hindi retry. No clips were generated; check the source language or "
+                    "select the correct language before retrying."
+                )
 
-    audio_path.unlink(missing_ok=True)
-    return {"language": detected, "model": model_size, "words": words, "sentences": group_sentences(words)}
+        return {
+            "language": detected,
+            "model": model_size,
+            "words": words,
+            "sentences": group_sentences(words),
+        }
+    finally:
+        # Failed decode/model attempts must not leave large temporary WAVs in run storage.
+        audio_path.unlink(missing_ok=True)
 
 
 def _vtt_seconds(value: str) -> float:
@@ -206,18 +214,27 @@ def transcribe_music(audio_path: Path, work_dir: Path, model_size: str, language
     """
     work_dir.mkdir(parents=True, exist_ok=True)
     wav_path = work_dir / "music-audio.wav"
-    run_ffmpeg(["-i", str(audio_path), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(wav_path)])
-    audio = load_wav(wav_path)
-    lang = None if language in ("", "auto") else language
     try:
-        words, detected = _run_whisper(audio, model_size, lang, "auto", "default", music=True)
-    except RuntimeError as exc:
-        if not any(k in str(exc).lower() for k in ("cuda", "cublas", "cudnn")):
-            raise
-        logger.warning("GPU music transcription unavailable (%s); using the CPU", exc)
-        words, detected = _run_whisper(audio, model_size, lang, "cpu", "int8", music=True)
-    wav_path.unlink(missing_ok=True)
-    return {"language": detected, "model": model_size, "words": words, "sentences": group_sentences(words)}
+        run_ffmpeg(
+            ["-i", str(audio_path), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(wav_path)]
+        )
+        audio = load_wav(wav_path)
+        lang = None if language in ("", "auto") else language
+        try:
+            words, detected = _run_whisper(audio, model_size, lang, "auto", "default", music=True)
+        except RuntimeError as exc:
+            if not any(k in str(exc).lower() for k in ("cuda", "cublas", "cudnn")):
+                raise
+            logger.warning("GPU music transcription unavailable (%s); using the CPU", exc)
+            words, detected = _run_whisper(audio, model_size, lang, "cpu", "int8", music=True)
+        return {
+            "language": detected,
+            "model": model_size,
+            "words": words,
+            "sentences": group_sentences(words),
+        }
+    finally:
+        wav_path.unlink(missing_ok=True)
 
 
 def _run_whisper(
