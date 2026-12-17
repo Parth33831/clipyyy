@@ -415,6 +415,48 @@ def test_validate_replaces_ungrounded_model_metadata_with_spoken_words():
     )
 
 
+def test_validate_penalizes_clips_ending_with_an_unfinished_connector():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "This is a useful complete thought."},
+            {"start": 10.0, "end": 20.0, "text": "It matters because"},
+        ]
+    }
+
+    result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
+
+    assert len(result) == 1
+    assert result[0]["score"] == 7.25
+
+
+def test_validate_penalizes_unfinished_hindi_connector():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "यह एक पूरा और उपयोगी विचार है।"},
+            {"start": 10.0, "end": 20.0, "text": "यह इसलिए महत्वपूर्ण है क्योंकि"},
+        ]
+    }
+
+    result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
+
+    assert len(result) == 1
+    assert result[0]["score"] == 7.25
+
+
+def test_validate_applies_smaller_penalty_to_continuation_opening():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "And this is a useful point."},
+            {"start": 10.0, "end": 20.0, "text": "It reaches a complete conclusion."},
+        ]
+    }
+
+    result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
+
+    assert len(result) == 1
+    assert result[0]["score"] == 7.75
+
+
 def test_validate_caps_unverified_model_scores_below_perfect():
     transcript = {
         "sentences": [
