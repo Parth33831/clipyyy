@@ -380,11 +380,7 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
 def _boundary_fragment_penalty(text: str) -> float:
     """Penalize obvious sentence fragments at clip edges without rejecting the clip."""
     words = [
-        "".join(
-            char
-            for char in token.casefold()
-            if unicodedata.category(char)[0] in {"L", "M", "N"}
-        )
+        "".join(char for char in token.casefold() if unicodedata.category(char)[0] in {"L", "M", "N"})
         for token in text.split()
     ]
     words = [word for word in words if word]
