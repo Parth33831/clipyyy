@@ -166,6 +166,7 @@ def test_transcribe_subtitles_deduplicates_overlapping_cue_text(tmp_path):
         {"text": "परजवेरेंस", "start": 2.5, "end": 4.5},
     ]
 
+
 def test_transcribe_removes_temporary_audio_when_whisper_fails(tmp_path, monkeypatch):
     import pytest
 
