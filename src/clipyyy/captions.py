@@ -170,9 +170,7 @@ def write_ass(
             text = _display(str(cue["text"]), style.case)
             wrapped = _wrap_caption_cue(text, style)
             # Keep the provider's actual cue interval; do not fake word timings.
-            lines.append(
-                f"Dialogue: 0,{_ts(start)},{_ts(end)},Default,,0,0,0,,{{\\fad(80,80)}}{wrapped}"
-            )
+            lines.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},Default,,0,0,0,,{{\\fad(80,80)}}{wrapped}")
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
 
