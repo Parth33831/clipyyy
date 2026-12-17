@@ -69,3 +69,39 @@ def test_fill_broll_falls_back_when_download_is_not_a_valid_video(monkeypatch, t
     assert window["note"] == "B-roll download failed"
     assert "broll_path" not in window
     assert not invalid_file.exists()
+
+
+def test_search_treats_malformed_pexels_json_as_no_match():
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            raise ValueError("invalid JSON")
+
+    class Client:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    assert broll._search(Client(), "technology", "portrait") == []
+
+
+def test_search_ignores_malformed_video_entries():
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "videos": [
+                    None,
+                    {"video_files": "not-a-list"},
+                    {"id": 1, "video_files": [{"link": "https://example.test/a.mp4", "width": "bad"}]},
+                ]
+            }
+
+    class Client:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    assert broll._search(Client(), "technology", "portrait") == []
