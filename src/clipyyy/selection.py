@@ -457,9 +457,18 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
             start, end = float(item["start_seconds"]), float(item["end_seconds"])
         except (KeyError, TypeError, ValueError):
             continue
-        # Reject timestamps outside the actual transcript before snapping. Otherwise
-        # an out-of-range suggestion can be pulled back onto unrelated final sentences.
-        if start < float(sentences[0]["start"]) or end > float(sentences[-1]["end"]):
+        # Reject malformed or out-of-range timestamps before snapping. Otherwise a
+        # suggestion beyond either end of the transcript can be pulled onto unrelated
+        # boundary sentences and look like a valid clip.
+        if (
+            not math.isfinite(start)
+            or not math.isfinite(end)
+            or start >= end
+            or start > float(sentences[-1]["end"])
+            or end < float(sentences[0]["start"])
+            or start < float(sentences[0]["start"])
+            or end > float(sentences[-1]["end"])
+        ):
             continue
         start, end = snap(start, end, sentences, min_s, max_s)
         if not (min_s - 0.5 <= end - start <= max_s + MAX_SENTENCE_OVERRUN_SECONDS + 0.5):
