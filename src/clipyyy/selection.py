@@ -378,7 +378,7 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
 
 def _boundary_fragment_penalty(text: str) -> float:
     """Penalize obvious sentence fragments at clip edges without rejecting the clip."""
-    words = re.findall(r"\\w+", text.casefold(), flags=re.UNICODE)
+    words = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
     if not words:
         return 0.0
 
