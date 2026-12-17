@@ -40,8 +40,18 @@ def fill_broll(timeline: dict, work_dir: Path, api_key: str, orientation: str) -
                     width, height, duration = probe(path)
                     if width <= 0 or height <= 0 or duration <= 0:
                         raise ValueError("downloaded file has no usable video stream")
-                except (httpx.HTTPError, OSError, RuntimeError, subprocess.SubprocessError, ValueError) as exc:
-                    logger.warning("Pexels download or validation failed for B-roll window %s: %s", window["index"], exc)
+                except (
+                    httpx.HTTPError,
+                    OSError,
+                    RuntimeError,
+                    subprocess.SubprocessError,
+                    ValueError,
+                ) as exc:
+                    logger.warning(
+                        "Pexels download or validation failed for B-roll window %s: %s",
+                        window["index"],
+                        exc,
+                    )
                     try:
                         path.unlink(missing_ok=True)
                     except OSError as cleanup_error:
