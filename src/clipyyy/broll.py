@@ -76,22 +76,46 @@ def _search(client: httpx.Client, query: str, orientation: str) -> list[dict]:
     except httpx.HTTPError as exc:
         logger.warning("Pexels search failed for %r: %s", query, exc)
         return []
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        logger.warning("Pexels returned invalid JSON for %r: %s", query, exc)
+        return []
+    if not isinstance(payload, dict) or not isinstance(payload.get("videos"), list):
+        logger.warning("Pexels returned an unexpected search response for %r", query)
+        return []
+
     results = []
-    for item in response.json().get("videos", []):
-        files = sorted(
-            (f for f in item.get("video_files", []) if f.get("link") and f.get("width")),
-            key=lambda f: (abs(int(f["width"]) - 1080), -int(f["width"])),
+    for item in payload["videos"]:
+        if not isinstance(item, dict) or not isinstance(item.get("video_files"), list):
+            continue
+        files = []
+        for video_file in item["video_files"]:
+            if not isinstance(video_file, dict) or not video_file.get("link"):
+                continue
+            try:
+                width = int(video_file.get("width") or 0)
+            except (TypeError, ValueError):
+                continue
+            if width > 0:
+                files.append((video_file, width))
+        files.sort(key=lambda entry: (abs(entry[1] - 1080), -entry[1]))
+        if not files or item.get("id") is None:
+            continue
+        try:
+            duration = float(item.get("duration") or 0)
+        except (TypeError, ValueError):
+            continue
+        user = item.get("user") if isinstance(item.get("user"), dict) else {}
+        results.append(
+            {
+                "id": item["id"],
+                "duration": duration,
+                "url": files[0][0]["link"],
+                "author": user.get("name", "Pexels"),
+                "page": item.get("url", ""),
+            }
         )
-        if files:
-            results.append(
-                {
-                    "id": item["id"],
-                    "duration": float(item.get("duration") or 0),
-                    "url": files[0]["link"],
-                    "author": (item.get("user") or {}).get("name", "Pexels"),
-                    "page": item.get("url", ""),
-                }
-            )
     return results
 
 
