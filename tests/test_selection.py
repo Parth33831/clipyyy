@@ -102,6 +102,33 @@ def test_validate_rejects_clip_that_extends_past_transcript_end():
     assert validate_clips([raw(20, 40)], transcript, OPTIONS) == []
 
 
+def test_validate_rejects_clip_that_starts_after_transcript_end():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 10.0, "text": "first"},
+            {"start": 10.0, "end": 20.0, "text": "last"},
+        ]
+    }
+
+    assert validate_clips([raw(25, 45)], transcript, OPTIONS) == []
+
+
+def test_validate_rejects_clip_that_ends_before_transcript_start():
+    transcript = {
+        "sentences": [
+            {"start": 10.0, "end": 20.0, "text": "first"},
+            {"start": 20.0, "end": 30.0, "text": "last"},
+        ]
+    }
+
+    assert validate_clips([raw(0, 5)], transcript, OPTIONS) == []
+
+
+@pytest.mark.parametrize("start,end", [(float("nan"), 20.0), (0.0, float("inf")), (20.0, 10.0)])
+def test_validate_rejects_non_finite_or_reversed_timestamps(transcript, start, end):
+    assert validate_clips([raw(start, end)], transcript, OPTIONS) == []
+
+
 def test_caption_and_hashtag_cleanup():
     assert clean_caption("Great point (87 chars)") == "Great point"
     tags, caption = clean_hashtags(
