@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 import urllib.request
@@ -10,6 +11,8 @@ from pathlib import Path
 
 from clipyyy.config import home
 from clipyyy.media import ffmpeg_bin, probe, run_ffmpeg
+
+logger = logging.getLogger(__name__)
 
 SAMPLE_FPS = 1
 DETECTION_WIDTH = 640
@@ -84,17 +87,23 @@ def plan_crop(
     clip_path: Path, aspect: float, start_seconds: float = 0.0, end_seconds: float | None = None
 ) -> dict:
     width, height, _ = probe(clip_path)
-    samples = sample_faces(clip_path, width, height, start_seconds, end_seconds)
+    try:
+        samples = sample_faces(clip_path, width, height, start_seconds, end_seconds)
+    except Exception:
+        # Face tracking is an enhancement, not a reason to fail an otherwise valid run.
+        # Preserve the whole source frame if the model, decoder, or detector is unavailable.
+        logger.exception("Face tracking failed for %s; using full-frame fallback", clip_path)
+        return fit_plan("face tracking unavailable")
     if not samples:
-        return center_plan(width, height, aspect, "face detector unavailable")
+        return fit_plan("face detector unavailable")
     tracked = [(t, f) for t, f in samples if f is not None]
     # A later camera shot can contain a face even when the opening shot does not.
     # Reusing that later face crop for the earlier frames cuts the speaker off.
     # Prefer a full-frame blurred-background layout when detection has a sustained gap.
     if has_long_missing_run(samples, max_missing_seconds=2.0):
-        return {"crop_mode": "fit", "crop_boxes": [], "note": "face tracking lost for more than 2 seconds"}
+        return fit_plan("face tracking lost for more than 2 seconds")
     if len(tracked) / len(samples) < MIN_FACE_RATIO:
-        return center_plan(width, height, aspect, f"faces found in {len(tracked)}/{len(samples)} frames")
+        return fit_plan(f"faces found in {len(tracked)}/{len(samples)} frames")
     centers = smooth([((f.x + f.width / 2) * width, (f.y + f.height / 2) * height) for _, f in tracked])
     boxes = [
         {"t": round(t, 3), **face_box(f, width, height, cx, cy, aspect)}
@@ -116,6 +125,11 @@ def has_long_missing_run(samples: list[tuple[float, Face | None]], max_missing_s
             run_start = timestamp
         previous = timestamp
     return previous - run_start + 1.0 > max_missing_seconds
+
+
+def fit_plan(note: str | None) -> dict:
+    """Preserve the complete source frame when a reliable speaker crop is unavailable."""
+    return {"crop_mode": "fit", "crop_boxes": [], "note": note}
 
 
 def center_plan(width: int, height: int, aspect: float, note: str | None) -> dict:
