@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from clipyyy.reframe import Face, center_plan, detection_dimensions, dominant, face_box, smooth
 
 
@@ -123,3 +125,55 @@ def test_plan_crop_uses_full_frame_fallback_for_long_face_detection_gap(monkeypa
     assert plan["crop_mode"] == "fit"
     assert plan["crop_boxes"] == []
     assert "more than 2 seconds" in plan["note"]
+
+
+
+def test_prepare_broll_speaker_intermediate_with_real_ffmpeg(tmp_path):
+    import pytest
+
+    from clipyyy.media import find_ffmpeg, has_audio, probe, run_ffmpeg
+    from clipyyy.reframe import prepare_clips
+
+    if not find_ffmpeg().ffmpeg:
+        pytest.skip("needs ffmpeg")
+
+    source = tmp_path / "source.mp4"
+    run_ffmpeg(
+        [
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=320x180:rate=24:duration=6",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=6",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(source),
+        ]
+    )
+
+    prepared = prepare_clips(
+        {"video_path": str(source)},
+        {"clips": [{"rank": 1, "start_seconds": 1.0, "end_seconds": 5.0}]},
+        tmp_path / "work",
+        9 / 16,
+        face_tracking=False,
+        broll=True,
+    )
+
+    speaker_path = Path(prepared["clips"][0]["speaker_path"])
+    assert speaker_path.is_file()
+    width, height, duration = probe(speaker_path)
+    assert (width, height) == (320, 180)
+    assert duration == pytest.approx(4.0, abs=0.3)
+    assert not has_audio(speaker_path)
+    assert prepared["clips"][0]["crop_mode"] == "center"
