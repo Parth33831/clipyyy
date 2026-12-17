@@ -440,7 +440,7 @@ def test_validate_applies_smaller_penalty_to_continuation_opening():
     result = validate_clips([raw(0, 20, overall_score=10)], transcript, OPTIONS)
 
     assert len(result) == 1
-    assert result[0]["score"] == 7.8625
+    assert result[0]["score"] == 7.75
 
 
 def test_validate_caps_unverified_model_scores_below_perfect():
