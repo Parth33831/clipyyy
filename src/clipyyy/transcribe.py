@@ -227,7 +227,12 @@ def transcribe_music(audio_path: Path, work_dir: Path, model_size: str, language
                 raise
             logger.warning("GPU music transcription unavailable (%s); using the CPU", exc)
             words, detected = _run_whisper(audio, model_size, lang, "cpu", "int8", music=True)
-        return {"language": detected, "model": model_size, "words": words, "sentences": group_sentences(words)}
+        return {
+            "language": detected,
+            "model": model_size,
+            "words": words,
+            "sentences": group_sentences(words),
+        }
     finally:
         wav_path.unlink(missing_ok=True)
 
