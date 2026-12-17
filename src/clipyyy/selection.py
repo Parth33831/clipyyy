@@ -376,6 +376,59 @@ def _repetition_ratio(text: str, n: int = 4) -> float:
     return max(sentence_ratio, loop_ratio)
 
 
+def _boundary_fragment_penalty(text: str) -> float:
+    """Penalize obvious sentence fragments at clip edges without rejecting the clip."""
+    words = re.findall(r"\\w+", text.casefold(), flags=re.UNICODE)
+    if not words:
+        return 0.0
+
+    continuation_starters = {
+        "and",
+        "but",
+        "because",
+        "although",
+        "though",
+        "while",
+        "which",
+        "that",
+        "or",
+        "जिससे",
+        "क्योंकि",
+        "लेकिन",
+        "जबकि",
+        "इसलिए",
+        "और",
+    }
+    unfinished_endings = {
+        "and",
+        "but",
+        "because",
+        "although",
+        "though",
+        "while",
+        "which",
+        "that",
+        "or",
+        "to",
+        "of",
+        "with",
+        "for",
+        "if",
+        "when",
+        "where",
+        "क्योंकि",
+        "लेकिन",
+        "और",
+        "या",
+        "कि",
+        "जिससे",
+    }
+    penalty = 0.75 if words[0] in continuation_starters else 0.0
+    if words[-1] in unfinished_endings:
+        penalty += 1.25
+    return penalty
+
+
 def _metadata_overlap(text: str, transcript_text: str) -> float:
     """Return the fraction of meaningful metadata words grounded in the spoken clip."""
     stop_words = {
@@ -497,6 +550,8 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
         if _metadata_overlap(caption, clip_transcript) < 0.25:
             caption = _extractive_copy(clip_transcript, 197)
 
+        boundary_penalty = _boundary_fragment_penalty(clip_transcript)
+        selection_score = max(0.0, _combined_virality_score(item) - boundary_penalty)
         accepted.append(
             {
                 "start_seconds": round(start, 3),
@@ -512,14 +567,13 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
                 "score": min(
                     8.5,
                     round(
-                        _combined_virality_score(item)
-                        * (1.0 - min(0.35, _repetition_ratio(clip_transcript))),
+                        selection_score * (1.0 - min(0.35, _repetition_ratio(clip_transcript))),
                         2,
                     ),
                 ),
                 # Preserve the uncapped model score for cross-window ranking. The
                 # displayed score remains calibrated/capped for the UI.
-                "_selection_score": _combined_virality_score(item),
+                "_selection_score": selection_score,
                 "transcript": clip_transcript,
             }
         )
