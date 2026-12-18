@@ -276,7 +276,7 @@ def test_local_model_invalid_output_is_not_retried(transcript):
     assert llm.calls == 1
 
 
-def test_snap_finishes_next_sentence_when_target_is_reached():
+def test_snap_finishes_sentence_containing_requested_endpoint():
     sentences = [
         {"start": 0.0, "end": 10.0, "text": "first sentence"},
         {"start": 10.0, "end": 20.0, "text": "second sentence"},
@@ -288,7 +288,7 @@ def test_snap_finishes_next_sentence_when_target_is_reached():
     start, end = snap(0.0, 29.0, sentences, 15.0, 30.0)
 
     assert start == 0.0
-    assert end == 36.0
+    assert end == 29.5
 
 
 def test_validate_allows_small_sentence_completion_overrun():
