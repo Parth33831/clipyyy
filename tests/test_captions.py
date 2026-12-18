@@ -19,8 +19,8 @@ def test_clip_words_are_rebased(transcript):
 def test_chunks_respect_limits(transcript):
     style = STYLES["bold"]
     for chunk in chunk_words(transcript["words"], style):
-        assert len(chunk) <= style.max_words
-        assert len(" ".join(w["word"] for w in chunk)) <= style.max_chars or len(chunk) == 1
+    assert len(chunk) <= style.max_words
+    assert len(" ".join(w["word"] for w in chunk)) <= style.max_chars or len(chunk) == 1
 
 
 def test_emphasis_picks_long_content_word():
@@ -74,7 +74,7 @@ def test_write_ass_uses_phrase_cue_boundaries_instead_of_word_estimates(tmp_path
 
     assert len(events) == 1
     assert ",0:00:01.25,0:00:02.75," in events[0]
-        assert "यह एक पूरा\\Nवाक्य है।" in events[0]
+    assert "यह एक पूरा\\Nवाक्य है।" in events[0]
 
 
 def test_write_ass_wraps_long_phrase_cues_without_changing_timing(tmp_path):
@@ -84,7 +84,7 @@ def test_write_ass_wraps_long_phrase_cues_without_changing_timing(tmp_path):
     )
     event = next(line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("Dialogue:"))
     assert ",0:00:01.00,0:00:03.00," in event
-        assert "this is a\\Nlonger caption\\Nthat needs\\Nwrapping" in event
+    assert "this is a\\Nlonger caption\\Nthat needs\\Nwrapping" in event
 
 
 def test_write_ass_wraps_hindi_phrase_cues_on_word_boundaries(tmp_path):
@@ -93,4 +93,4 @@ def test_write_ass_wraps_hindi_phrase_cues_on_word_boundaries(tmp_path):
         caption_cues=[{"text": "यह एक लंबा हिंदी वाक्य है", "start": 0.0, "end": 2.0}],
     )
     event = next(line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("Dialogue:"))
-        assert "यह एक लंबा\\Nहिंदी वाक्य है" in event
+    assert "यह एक लंबा\\Nहिंदी वाक्य है" in event
