@@ -42,7 +42,6 @@ def test_snap_finishes_the_sentence_when_model_endpoint_is_inside_it():
     assert end == 24.0
 
 
-
 def test_snap_continues_when_transcript_boundary_leaves_clause_unfinished():
     sentences = [
         {"start": 20.52, "end": 48.52, "text": "The only thing that allows you to do that is discipline, even if your mind is not"},
@@ -76,7 +75,6 @@ def test_validate_merges_adjacent_candidates_when_first_ends_mid_clause():
     assert clips[0]["start_seconds"] == 20.52
     assert clips[0]["end_seconds"] == 72.66
     assert "even if your mind is not there" in clips[0]["transcript"]
-
 
 
 def test_snap_extends_short_clip_to_minimum(transcript):
