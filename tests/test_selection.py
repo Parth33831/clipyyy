@@ -127,7 +127,13 @@ def test_caption_and_hashtag_cleanup():
     assert tags == ["#growth", "#Startups", "#founders"]
 
 
-def test_validate_removes_dangling_caption_fragment(transcript):
+def test_validate_removes_dangling_caption_fragment():
+    transcript = {
+        "sentences": [
+            {"start": 0.0, "end": 8.0, "text": "Here's the point."},
+            {"start": 8.0, "end": 20.0, "text": "I need to feel motivated to eat healthy."},
+        ]
+    }
     candidate = raw(
         0, 20, caption="Here's the point. I need to feel motivated to eat healthy. The"
     )
