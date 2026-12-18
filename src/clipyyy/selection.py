@@ -641,7 +641,11 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
     # mid-clause (for example, "...even if your mind is not"). Continue through
     # following transcript segments until that clause is complete, but never exceed
     # the configured maximum plus the existing small sentence-completion allowance.
-    included = [sentence for sentence in sentences if start - 0.01 <= float(sentence["start"]) and float(sentence["end"]) <= end + 0.01]
+    included = [
+        sentence
+        for sentence in sentences
+        if start - 0.01 <= float(sentence["start"]) and float(sentence["end"]) <= end + 0.01
+    ]
     if included and _ends_with_incomplete_clause(str(included[-1].get("text", ""))):
         continuation = [
             sentence for sentence in sentences
