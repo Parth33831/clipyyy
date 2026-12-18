@@ -127,6 +127,26 @@ def test_caption_and_hashtag_cleanup():
     assert tags == ["#growth", "#Startups", "#founders"]
 
 
+
+
+def test_validate_removes_dangling_caption_fragment(transcript):
+    candidate = raw(0, 20, caption=(
+        "Here's the point. I need to feel motivated to eat healthy. The"
+    ))
+
+    result = validate_clips([candidate], transcript, OPTIONS)
+
+    assert result[0]["caption"] == "Here's the point. I need to feel motivated to eat healthy."
+
+
+def test_validate_uses_transcript_when_caption_has_no_complete_sentence(transcript):
+    candidate = raw(0, 20, caption="The only thing that will")
+
+    result = validate_clips([candidate], transcript, OPTIONS)
+
+    assert result[0]["caption"].endswith((".", "!", "?", "…"))
+
+
 def test_prompt_requests_retention_and_shareability_scores(transcript):
     system, _ = build_prompt({"title": "Talk"}, transcript, OPTIONS)
 
