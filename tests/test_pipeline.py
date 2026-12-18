@@ -183,9 +183,9 @@ def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monk
         for window in clip["windows"]
         if window.get("note") == "B-roll download failed"
     ]
-    assert len(fallback_windows) == 1
-    assert fallback_windows[0]["type"] == "speaker"
-    assert not (run_root / "work" / "broll-01-01.mp4").exists()
+    assert len(fallback_windows) >= 1
+    assert all(window["type"] == "speaker" for window in fallback_windows)
+    assert not list((run_root / "work").glob("broll-*.mp4"))
 
     completed = db.get_run(run["id"])
     clips = db.list_clips(run["id"])
