@@ -158,7 +158,8 @@ def build_local_selection_prompt(source: dict, transcript: dict, options: dict) 
         "building an argument, or setting up a conclusion, include the continuation and payoff. "
         "Do not choose an opening just because it sounds catchy when the idea is unfinished. "
         "Prefer a complete setup-to-payoff moment over a sentence that merely sounds complete. "
-        "Return multiple distinct candidates when multiple strong moments exist; do not stop after the first.\n"
+        "Return multiple distinct candidates when multiple strong moments exist; "
+        "do not stop after the first.\n"
     )
     if options.get("instructions"):
         system += f"Creator instructions: {options['instructions'].strip()}\n"
@@ -505,7 +506,7 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
             post_title = title
         if _metadata_overlap(caption, clip_transcript) < 0.25:
             caption = _extractive_copy(clip_transcript, 197)
-        # Lexical overlap alone accepts captions that stop mid-sentence (for example, "...eating healthy. The").
+        # Lexical overlap alone accepts captions that stop mid-sentence.
         # Keep only complete caption sentences; if none remain, derive copy from the spoken transcript.
         caption = _complete_caption(caption) or _complete_caption(_extractive_copy(clip_transcript, 197))
 
