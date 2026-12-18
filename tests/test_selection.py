@@ -521,3 +521,34 @@ def test_local_campaign_selection_keeps_campaign_requirements(transcript):
     assert len(result["clips"]) == 1
     assert "CAMPAIGN REQUIREMENTS (highest priority)" in llm.prompts[0][0]
     assert "post_title" in str(llm.schemas[0])
+
+def test_local_selection_refills_once_from_unselected_transcript():
+    transcript = {
+        "language": "en",
+        "sentences": [
+            {
+                "start": float(i * 10),
+                "end": float((i + 1) * 10),
+                "text": f"Complete topic sentence number {i}.",
+            }
+            for i in range(8)
+        ],
+    }
+    llm = LocalFakeLLM(
+        [
+            {"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]},
+            {"clips": [{"rank": 1, "start_seconds": 40, "end_seconds": 60, "overall_score": 7.5}]},
+        ]
+    )
+
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 80}, transcript, OPTIONS
+    )
+
+    assert llm.calls == 2
+    assert len(result["clips"]) == 2
+    assert {clip["start_seconds"] for clip in result["clips"]} == {0.0, 40.0}
+    assert "Find additional moments only" in llm.prompts[1][1]
+    assert "0.0-20.0s" in llm.prompts[1][1]
+    assert all("0.0-20.0s" not in line for line in llm.prompts[1][1].splitlines()[2:])
+
