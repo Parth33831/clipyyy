@@ -42,6 +42,43 @@ def test_snap_finishes_the_sentence_when_model_endpoint_is_inside_it():
     assert end == 24.0
 
 
+
+def test_snap_continues_when_transcript_boundary_leaves_clause_unfinished():
+    sentences = [
+        {"start": 20.52, "end": 48.52, "text": "The only thing that allows you to do that is discipline, even if your mind is not"},
+        {"start": 48.52, "end": 72.66, "text": "there, right? So you do the discipline first and keep going until you see progress."},
+        {"start": 72.66, "end": 84.0, "text": "A separate point begins here."},
+    ]
+
+    start, end = snap(20.52, 48.52, sentences, 20.0, 60.0)
+
+    assert start == 20.52
+    assert end == 72.66
+
+
+def test_validate_merges_adjacent_candidates_when_first_ends_mid_clause():
+    transcript = {
+        "sentences": [
+            {"start": 20.52, "end": 48.52, "text": "The only thing that allows you to do that is discipline, even if your mind is not"},
+            {"start": 48.52, "end": 72.66, "text": "there, right? So you do the discipline first and keep going until you see progress."},
+            {"start": 72.66, "end": 84.0, "text": "A separate point begins here."},
+        ]
+    }
+    options = {**OPTIONS, "max_seconds": 60, "clip_count": 3}
+    candidates = [
+        raw(20.52, 48.52, 1, overall_score=8.0),
+        raw(48.52, 72.66, 2, overall_score=7.0),
+    ]
+
+    clips = validate_clips(candidates, transcript, options)
+
+    assert len(clips) == 1
+    assert clips[0]["start_seconds"] == 20.52
+    assert clips[0]["end_seconds"] == 72.66
+    assert "even if your mind is not there" in clips[0]["transcript"]
+
+
+
 def test_snap_extends_short_clip_to_minimum(transcript):
     start, end = snap(0.1, 5.0, transcript["sentences"], 15, 30)
     assert end - start >= 15
