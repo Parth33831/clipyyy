@@ -283,7 +283,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
         ]
         if len(available) >= 2:
             refill_transcript = {**transcript, "sentences": available}
-            refill_options = {**options, "clip_count": min(remaining, 3)}
+            # Ask for a small shortlist so one weak or invalid suggestion does not leave the run underfilled.
+            refill_options = {**options, "clip_count": min(max(remaining, 2), 3)}
             use_compact_local_prompt = not options.get("campaign_mode")
             system, user = (
                 build_local_selection_prompt(source, refill_transcript, refill_options)
