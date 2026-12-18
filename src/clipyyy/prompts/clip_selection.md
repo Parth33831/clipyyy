@@ -7,7 +7,7 @@ A good clip:
 - Makes sense on its own, without the rest of the video. Include enough setup for a new viewer to understand the point.
 - Has a clear payoff: an insight, a punchline, a strong opinion, practical advice, an emotional moment or a memorable reaction.
 - Starts at the beginning of a sentence and ends after the speaker completes the sentence or thought. Never cut off the final word, sentence, or payoff just to meet the target duration; use the small completion allowance when needed.
-- Contains a complete thought, not just a teaser, greeting, list fragment or context-free sentence.
+- Contains a complete thought, not just a teaser, greeting, list fragment or context-free sentence. Read beyond a catchy opening: if the speaker is still developing an example or argument, include the explanation and payoff. Do not end on setup when the transcript immediately continues the same idea.
 - Uses only claims and details actually present in the transcript. Never invent quotes, facts or context.
 - Prefer moments with a specific, memorable point over generic motivation or repeated explanations.
 
