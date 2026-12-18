@@ -161,7 +161,9 @@ def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monk
         raise httpx.ReadTimeout("download timed out")
 
     monkeypatch.setattr(broll, "_download", fail_after_partial_download)
-    monkeypatch.setattr(pipeline, "get_setting", lambda key: "test-api-key" if key == "pexels_api_key" else "")
+    monkeypatch.setattr(
+        pipeline, "get_setting", lambda key: "test-api-key" if key == "pexels_api_key" else ""
+    )
 
     options = pipeline.ClipOptions(
         clip_count=1,
