@@ -550,5 +550,5 @@ def test_local_selection_refills_once_from_unselected_transcript():
     assert {clip["start_seconds"] for clip in result["clips"]} == {0.0, 40.0}
     assert "Find additional moments only" in llm.prompts[1][1]
     assert "0.0-20.0s" in llm.prompts[1][1]
-    assert all("0.0-20.0s" not in line for line in llm.prompts[1][1].splitlines()[2:])
+    assert "Complete topic sentence number 0." not in llm.prompts[1][1]
 
