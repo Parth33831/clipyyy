@@ -127,12 +127,10 @@ def test_caption_and_hashtag_cleanup():
     assert tags == ["#growth", "#Startups", "#founders"]
 
 
-
-
 def test_validate_removes_dangling_caption_fragment(transcript):
-    candidate = raw(0, 20, caption=(
-        "Here's the point. I need to feel motivated to eat healthy. The"
-    ))
+    candidate = raw(
+        0, 20, caption="Here's the point. I need to feel motivated to eat healthy. The"
+    )
 
     result = validate_clips([candidate], transcript, OPTIONS)
 
