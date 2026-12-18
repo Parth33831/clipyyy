@@ -77,11 +77,27 @@ def test_requeue_only_touches_runs_of_dead_processes():
 
     mine = db.create_run("a.mp4", {}, status="running")  # claimed by this (live) process
     orphan = db.create_run("b.mp4", {}, status="running")
-    db.update_run(orphan["id"], claimed_by=2**22 + 12345)  # no such pid
+    db.update_run(
+        orphan["id"],
+        claimed_by=2**22 + 12345,
+        current_stage="transcribe",
+        error="stale worker error",
+    )  # no such pid
+    db.set_stage(orphan["id"], "transcribe", "running")
     db.update_run(mine["id"], claimed_by=os.getppid())
     db.requeue_interrupted_runs()
+
     assert db.get_run(mine["id"])["status"] == "running"
-    assert db.get_run(orphan["id"])["status"] == "queued"
+    recovered = db.get_run(orphan["id"])
+    assert recovered["status"] == "queued"
+    assert recovered["current_stage"] is None
+    assert recovered["claimed_by"] is None
+    assert recovered["error"] is None
+    stage = {item["name"]: item for item in db.list_stages(orphan["id"])}["transcribe"]
+    assert stage["status"] == "pending"
+    assert stage["error"] is None
+    assert stage["started_at"] is None
+    assert stage["finished_at"] is None
 
 
 def test_campaign_selection_uses_local_ollama_without_cloud_fallback(monkeypatch, tmp_path):
