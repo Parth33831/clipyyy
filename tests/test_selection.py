@@ -44,8 +44,16 @@ def test_snap_finishes_the_sentence_when_model_endpoint_is_inside_it():
 
 def test_snap_continues_when_transcript_boundary_leaves_clause_unfinished():
     sentences = [
-        {"start": 20.52, "end": 48.52, "text": "The only thing that allows you to do that is discipline, even if your mind is not"},
-        {"start": 48.52, "end": 72.66, "text": "there, right? So you do the discipline first and keep going until you see progress."},
+        {
+            "start": 20.52,
+            "end": 48.52,
+            "text": "The only thing that allows you to do that is discipline, even if your mind is not",
+        },
+        {
+            "start": 48.52,
+            "end": 72.66,
+            "text": "there, right? So you do the discipline first and keep going until you see progress.",
+        },
         {"start": 72.66, "end": 84.0, "text": "A separate point begins here."},
     ]
 
@@ -58,8 +66,16 @@ def test_snap_continues_when_transcript_boundary_leaves_clause_unfinished():
 def test_validate_merges_adjacent_candidates_when_first_ends_mid_clause():
     transcript = {
         "sentences": [
-            {"start": 20.52, "end": 48.52, "text": "The only thing that allows you to do that is discipline, even if your mind is not"},
-            {"start": 48.52, "end": 72.66, "text": "there, right? So you do the discipline first and keep going until you see progress."},
+            {
+                "start": 20.52,
+                "end": 48.52,
+                "text": "The only thing that allows you to do that is discipline, even if your mind is not",
+            },
+            {
+                "start": 48.52,
+                "end": 72.66,
+                "text": "there, right? So you do the discipline first and keep going until you see progress.",
+            },
             {"start": 72.66, "end": 84.0, "text": "A separate point begins here."},
         ]
     }
