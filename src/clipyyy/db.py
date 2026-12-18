@@ -206,9 +206,15 @@ def requeue_interrupted_runs() -> None:
         for row in rows:
             if row["claimed_by"] and _alive(row["claimed_by"]):
                 continue
-            conn.execute("UPDATE runs SET status = 'queued', claimed_by = NULL WHERE id = ?", (row["id"],))
             conn.execute(
-                "UPDATE stages SET status = 'pending' WHERE run_id = ? AND status = 'running'", (row["id"],)
+                "UPDATE runs SET status = 'queued', current_stage = NULL, error = NULL, "
+                "claimed_by = NULL, updated_at = ? WHERE id = ?",
+                (now(), row["id"]),
+            )
+            conn.execute(
+                "UPDATE stages SET status = 'pending', error = NULL, started_at = NULL, "
+                "finished_at = NULL WHERE run_id = ? AND status = 'running'",
+                (row["id"],),
             )
 
 
