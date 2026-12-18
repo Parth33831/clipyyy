@@ -556,6 +556,14 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
             earlier = [s["start"] for s in sentences if s["start"] <= end - min_s]
             if earlier:
                 start = max(earlier)
+    # Keep the sentence-completion decision above. The generic max-duration trim
+    # below must not snap this endpoint backwards and cut off the same sentence.
+    if (
+        containing_sentence is not None
+        and end > requested_end
+        and end - start <= max_s + MAX_SENTENCE_OVERRUN_SECONDS
+    ):
+        return start, end
     # When the model has chosen an endpoint near the target limit, finish the next
     # sentence if its boundary is within the small completion allowance.
     if requested_end - start >= max_s - 3:

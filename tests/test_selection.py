@@ -42,6 +42,21 @@ def test_snap_finishes_the_sentence_when_model_endpoint_is_inside_it():
     assert end == 24.0
 
 
+def test_snap_does_not_trim_a_completed_sentence_at_max_duration():
+    sentences = [
+        {"start": 0.0, "end": 8.0, "text": "opening sentence"},
+        {"start": 8.0, "end": 36.0, "text": "the speaker completes a longer thought"},
+        {"start": 36.0, "end": 50.0, "text": "a separate next topic"},
+    ]
+
+    # The requested endpoint is inside the long sentence. Its end is 6s over
+    # the target, within the existing 8s allowance, so snapping must not cut it.
+    start, end = snap(0.0, 24.0, sentences, 15.0, 30.0)
+
+    assert start == 0.0
+    assert end == 36.0
+
+
 def test_snap_extends_short_clip_to_minimum(transcript):
     start, end = snap(0.1, 5.0, transcript["sentences"], 15, 30)
     assert end - start >= 15
@@ -261,7 +276,7 @@ def test_local_model_invalid_output_is_not_retried(transcript):
     assert llm.calls == 1
 
 
-def test_snap_finishes_next_sentence_when_target_is_reached():
+def test_snap_finishes_sentence_containing_requested_endpoint():
     sentences = [
         {"start": 0.0, "end": 10.0, "text": "first sentence"},
         {"start": 10.0, "end": 20.0, "text": "second sentence"},
@@ -273,7 +288,7 @@ def test_snap_finishes_next_sentence_when_target_is_reached():
     start, end = snap(0.0, 29.0, sentences, 15.0, 30.0)
 
     assert start == 0.0
-    assert end == 36.0
+    assert end == 29.5
 
 
 def test_validate_allows_small_sentence_completion_overrun():
