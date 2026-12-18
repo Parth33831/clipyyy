@@ -27,6 +27,21 @@ def test_snap_moves_to_sentence_boundaries(transcript):
     assert end == pytest.approx(transcript["sentences"][3]["end"])
 
 
+def test_snap_finishes_the_sentence_when_model_endpoint_is_inside_it():
+    sentences = [
+        {"start": 0.0, "end": 8.0, "text": "opening sentence"},
+        {"start": 8.0, "end": 24.0, "text": "the speaker completes the full thought here"},
+        {"start": 24.0, "end": 40.0, "text": "a separate next topic"},
+    ]
+
+    # 15s is closer to the previous boundary (8s) than the real sentence end (24s).
+    # Snapping backwards would cut the speaker off; completion must win.
+    start, end = snap(0.0, 15.0, sentences, 5.0, 30.0)
+
+    assert start == 0.0
+    assert end == 24.0
+
+
 def test_snap_extends_short_clip_to_minimum(transcript):
     start, end = snap(0.1, 5.0, transcript["sentences"], 15, 30)
     assert end - start >= 15

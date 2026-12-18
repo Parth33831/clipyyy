@@ -527,7 +527,24 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
         return start, min(max(end, start + min_s), start + max_s)
     start = min(sentences, key=lambda s: abs(s["start"] - start))["start"]
     requested_end = end
-    end = min(sentences, key=lambda s: abs(s["end"] - end))["end"]
+    # If the model's endpoint lands inside a sentence, prefer that sentence's
+    # actual end. Choosing the nearest boundary can snap backwards to the
+    # previous sentence and silently cut off the speaker mid-thought.
+    containing_sentence = next(
+        (
+            sentence
+            for sentence in sentences
+            if float(sentence["start"]) < requested_end < float(sentence["end"])
+        ),
+        None,
+    )
+    if (
+        containing_sentence is not None
+        and float(containing_sentence["end"]) - start <= max_s + MAX_SENTENCE_OVERRUN_SECONDS
+    ):
+        end = float(containing_sentence["end"])
+    else:
+        end = min(sentences, key=lambda s: abs(s["end"] - requested_end))["end"]
     if end <= start:
         later = [s["end"] for s in sentences if s["end"] > start]
         end = later[0] if later else start + min_s
