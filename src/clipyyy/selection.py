@@ -587,7 +587,6 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
     return accepted
 
 
-
 _INCOMPLETE_CLAUSE_ENDINGS = {
     "a", "an", "the", "and", "or", "but", "because", "if", "when", "while",
     "that", "which", "who", "to", "of", "for", "with", "as", "than", "not",
@@ -599,8 +598,8 @@ _INCOMPLETE_CLAUSE_ENDINGS = {
 
 def _ends_with_incomplete_clause(text: str) -> bool:
     """Catch transcript sentence boundaries that still leave the spoken clause unfinished."""
-    words = re.findall(r"[\\w']+", text.casefold(), flags=re.UNICODE)
-    return bool(words and words[-1].strip("'") in _INCOMPLETE_CLAUSE_ENDINGS)
+    words = re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
+    return bool(words and words[-1] in _INCOMPLETE_CLAUSE_ENDINGS)
 
 
 def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: float) -> tuple[float, float]:
