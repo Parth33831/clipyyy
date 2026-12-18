@@ -522,6 +522,7 @@ def test_local_campaign_selection_keeps_campaign_requirements(transcript):
     assert "CAMPAIGN REQUIREMENTS (highest priority)" in llm.prompts[0][0]
     assert "post_title" in str(llm.schemas[0])
 
+
 def test_local_selection_refills_once_from_unselected_transcript():
     transcript = {
         "language": "en",
