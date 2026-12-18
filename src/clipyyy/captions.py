@@ -117,7 +117,7 @@ def _wrap_caption_cue(text: str, style: CaptionStyle) -> str:
         current.append(word)
     if current:
         lines.append(" ".join(current))
-    return r"\\N".join(_escape(line) for line in lines)
+    return r"\N".join(_escape(line) for line in lines)
 
 
 def emphasis_index(chunk: list[dict]) -> int | None:
