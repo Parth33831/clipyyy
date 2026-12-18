@@ -153,7 +153,12 @@ def build_local_selection_prompt(source: dict, transcript: dict, options: dict) 
         f"Return up to {int(options['clip_count'])} distinct non-overlapping clips, each "
         f"{_fmt(options['min_seconds'])}-"
         f"{_fmt(float(options['max_seconds']) + MAX_SENTENCE_OVERRUN_SECONDS)} "
-        "seconds. Include the next sentence when needed to finish a thought.\n"
+        "seconds. Include the next sentence when needed to finish a thought. "
+        "Read beyond each possible endpoint before choosing: if the speaker is still explaining an example, "
+        "building an argument, or setting up a conclusion, include the continuation and payoff. "
+        "Do not choose an opening just because it sounds catchy when the idea is unfinished. "
+        "Prefer a complete setup-to-payoff moment over a sentence that merely sounds complete. "
+        "Return multiple distinct candidates when multiple strong moments exist; do not stop after the first.\n"
     )
     if options.get("instructions"):
         system += f"Creator instructions: {options['instructions'].strip()}\n"
@@ -444,7 +449,20 @@ def _extractive_copy(text: str, limit: int) -> str:
     if len(value) <= limit:
         return value
     shortened = value[: limit + 1].rsplit(" ", 1)[0].rstrip(" ,;:-")
-    return shortened or value[:limit]
+    # Prefer a complete sentence over a longer fragment when the caption limit is hit.
+    sentence_ends = list(re.finditer(r"[.!?…](?:[\"'’”)]*)?(?=\s|$)", shortened))
+    if sentence_ends:
+        return shortened[: sentence_ends[-1].end()].strip()
+    return shortened.rstrip(" ,;:-") + "…"
+
+
+def _complete_caption(caption: str) -> str:
+    """Remove a dangling final phrase from model-generated posting copy."""
+    value = clean_caption(caption)
+    if not value or re.search(r"[.!?…][\"'’”)]*$", value):
+        return value
+    sentence_ends = list(re.finditer(r"[.!?…](?:[\"'’”)]*)?(?=\s|$)", value))
+    return value[: sentence_ends[-1].end()].strip() if sentence_ends else ""
 
 
 def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> list[dict]:
@@ -487,6 +505,9 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
             post_title = title
         if _metadata_overlap(caption, clip_transcript) < 0.25:
             caption = _extractive_copy(clip_transcript, 197)
+        # Lexical overlap alone accepts captions that stop mid-sentence (for example, "...eating healthy. The").
+        # Keep only complete caption sentences; if none remain, derive copy from the spoken transcript.
+        caption = _complete_caption(caption) or _complete_caption(_extractive_copy(clip_transcript, 197))
 
         accepted.append(
             {
