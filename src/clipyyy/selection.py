@@ -587,6 +587,22 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
     return accepted
 
 
+
+_INCOMPLETE_CLAUSE_ENDINGS = {
+    "a", "an", "the", "and", "or", "but", "because", "if", "when", "while",
+    "that", "which", "who", "to", "of", "for", "with", "as", "than", "not",
+    "is", "are", "was", "were", "be", "been", "being", "will", "would",
+    "can", "could", "should", "do", "does", "did", "have", "has", "had",
+    "in", "on", "at", "from", "by", "into", "about", "even",
+}
+
+
+def _ends_with_incomplete_clause(text: str) -> bool:
+    """Catch transcript sentence boundaries that still leave the spoken clause unfinished."""
+    words = re.findall(r"[\\w']+", text.casefold(), flags=re.UNICODE)
+    return bool(words and words[-1].strip("'") in _INCOMPLETE_CLAUSE_ENDINGS)
+
+
 def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: float) -> tuple[float, float]:
     """Snap to complete sentences, allowing a brief overrun rather than cutting speech."""
     if not sentences:
@@ -622,6 +638,24 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
             earlier = [s["start"] for s in sentences if s["start"] <= end - min_s]
             if earlier:
                 start = max(earlier)
+    # Whisper can mark a pause as a sentence boundary even when the speaker is
+    # mid-clause (for example, "...even if your mind is not"). Continue through
+    # following transcript segments until that clause is complete, but never exceed
+    # the configured maximum plus the existing small sentence-completion allowance.
+    included = [sentence for sentence in sentences if start - 0.01 <= float(sentence["start"]) < end + 0.01]
+    if included and _ends_with_incomplete_clause(str(included[-1].get("text", ""))):
+        continuation = [
+            sentence for sentence in sentences
+            if float(sentence["start"]) >= end - 0.01 and float(sentence["end"]) > end + 0.01
+        ]
+        for sentence in continuation:
+            candidate_end = float(sentence["end"])
+            if candidate_end - start > max_s + MAX_SENTENCE_OVERRUN_SECONDS:
+                break
+            end = candidate_end
+            if not _ends_with_incomplete_clause(str(sentence.get("text", ""))):
+                break
+
     # When the model has chosen an endpoint near the target limit, finish the next
     # sentence if its boundary is within the small completion allowance.
     if requested_end - start >= max_s - 3:
