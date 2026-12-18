@@ -126,6 +126,7 @@ def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monk
         "rationale": "A complete test moment",
         "score": 8.0,
         "transcript": "A useful point about building products.",
+        "broll_queries": ["technology"],
     }
 
     def fake_transcribe(ctx):
@@ -142,6 +143,28 @@ def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monk
     run_root = tmp_path / "runs" / "real-media-e2e"
     monkeypatch.setattr(pipeline, "run_dir", lambda run_id: run_root)
 
+    import httpx
+
+    from clipyyy import broll
+
+    video = {
+        "id": 42,
+        "duration": 8.0,
+        "url": "https://example.test/video.mp4",
+        "author": "Test creator",
+        "page": "https://example.test/video",
+    }
+    monkeypatch.setattr(broll, "_find", lambda *args: video)
+
+    def fail_after_partial_download(url, path):
+        path.write_bytes(b"partial video data")
+        raise httpx.ReadTimeout("download timed out")
+
+    monkeypatch.setattr(broll, "_download", fail_after_partial_download)
+    monkeypatch.setattr(
+        pipeline, "get_setting", lambda key: "test-api-key" if key == "pexels_api_key" else ""
+    )
+
     options = pipeline.ClipOptions(
         clip_count=1,
         min_seconds=5,
@@ -149,11 +172,22 @@ def test_pipeline_renders_real_uploaded_mp4_through_export_stages(tmp_path, monk
         aspect_ratio="9:16",
         captions=True,
         face_tracking=False,
-        broll=False,
+        broll=True,
     ).model_dump()
     run = db.create_run(str(source), options)
 
     pipeline.execute(run)
+
+    broll_result = json.loads((run_root / "work" / "broll.json").read_text(encoding="utf-8"))
+    fallback_windows = [
+        window
+        for clip in broll_result["clips"]
+        for window in clip["windows"]
+        if window.get("note") == "B-roll download failed"
+    ]
+    assert len(fallback_windows) >= 1
+    assert all(window["type"] == "speaker" for window in fallback_windows)
+    assert not list((run_root / "work").glob("broll-*.mp4"))
 
     completed = db.get_run(run["id"])
     clips = db.list_clips(run["id"])
