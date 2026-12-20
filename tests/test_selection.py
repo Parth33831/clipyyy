@@ -185,9 +185,7 @@ def test_validate_removes_dangling_caption_fragment():
             {"start": 8.0, "end": 20.0, "text": "I need to feel motivated to eat healthy."},
         ]
     }
-    candidate = raw(
-        0, 20, caption="Here's the point. I need to feel motivated to eat healthy. The"
-    )
+    candidate = raw(0, 20, caption="Here's the point. I need to feel motivated to eat healthy. The")
 
     result = validate_clips([candidate], transcript, OPTIONS)
 
@@ -598,9 +596,7 @@ def test_local_selection_refills_once_from_unselected_transcript():
         ]
     )
 
-    result = select_clips(
-        llm, {"title": "Talk", "duration_seconds": 80}, transcript, OPTIONS
-    )
+    result = select_clips(llm, {"title": "Talk", "duration_seconds": 80}, transcript, OPTIONS)
 
     assert llm.calls == 2
     assert len(result["clips"]) == 3
