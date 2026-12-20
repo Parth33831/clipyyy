@@ -589,11 +589,52 @@ def validate_clips(raw_clips: list[dict], transcript: dict, options: dict) -> li
 
 
 _INCOMPLETE_CLAUSE_ENDINGS = {
-    "a", "an", "the", "and", "or", "but", "because", "if", "when", "while",
-    "that", "which", "who", "to", "of", "for", "with", "as", "than", "not",
-    "is", "are", "was", "were", "be", "been", "being", "will", "would",
-    "can", "could", "should", "do", "does", "did", "have", "has", "had",
-    "in", "on", "at", "from", "by", "into", "about", "even",
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "but",
+    "because",
+    "if",
+    "when",
+    "while",
+    "that",
+    "which",
+    "who",
+    "to",
+    "of",
+    "for",
+    "with",
+    "as",
+    "than",
+    "not",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "will",
+    "would",
+    "can",
+    "could",
+    "should",
+    "do",
+    "does",
+    "did",
+    "have",
+    "has",
+    "had",
+    "in",
+    "on",
+    "at",
+    "from",
+    "by",
+    "into",
+    "about",
+    "even",
 }
 
 
@@ -649,7 +690,8 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
     ]
     if included and _ends_with_incomplete_clause(str(included[-1].get("text", ""))):
         continuation = [
-            sentence for sentence in sentences
+            sentence
+            for sentence in sentences
             if float(sentence["start"]) >= end - 0.01 and float(sentence["end"]) > end + 0.01
         ]
         for sentence in continuation:
