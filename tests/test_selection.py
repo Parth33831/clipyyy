@@ -596,7 +596,9 @@ def test_local_selection_refills_once_from_unselected_transcript():
         ]
     )
 
-    result = select_clips(llm, {"title": "Talk", "duration_seconds": 80}, transcript, OPTIONS)
+    result = select_clips(
+        llm, {"title": "Talk", "duration_seconds": 80}, transcript, OPTIONS
+    )
 
     assert llm.calls == 2
     assert len(result["clips"]) == 3
