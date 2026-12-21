@@ -194,6 +194,17 @@ def _windows(sentences: list[dict]) -> list[dict]:
     return windows
 
 
+
+def _selection_only(raw_clips: list[dict]) -> list[dict]:
+    """Discard unsolicited posting metadata from compact local-model responses."""
+    allowed = {"rank", "start_seconds", "end_seconds", "overall_score", "rationale"}
+    return [
+        {key: value for key, value in item.items() if key in allowed}
+        for item in raw_clips
+        if isinstance(item, dict)
+    ]
+
+
 def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dict:
     sentences = transcript.get("sentences") or []
     if not sentences:
@@ -233,6 +244,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
         for attempt in range(1, max_attempts + 1):
             try:
                 raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
+                if use_compact_local_prompt:
+                    raw = _selection_only(raw)
             except LLMError as exc:
                 last_error = str(exc)
                 logger.warning("clip selection attempt %d failed: %s", attempt, exc)
@@ -283,7 +296,9 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
         ]
         if len(available) >= 2:
             refill_transcript = {**transcript, "sentences": available}
-            refill_options = {**options, "clip_count": min(remaining, 3)}
+            # Ask for a shortlist even when only one slot remains; the best
+            # local-model suggestion may be too short or otherwise invalid.
+            refill_options = {**options, "clip_count": min(max(remaining, 2), 3)}
             use_compact_local_prompt = not options.get("campaign_mode")
             system, user = (
                 build_local_selection_prompt(source, refill_transcript, refill_options)
@@ -297,6 +312,8 @@ def select_clips(llm: LLM, source: dict, transcript: dict, options: dict) -> dic
             response_schema = LOCAL_SELECTION_SCHEMA if use_compact_local_prompt else SCHEMA
             try:
                 raw = llm.complete_json(system, user, response_schema, "clip_selection").get("clips", [])
+                if use_compact_local_prompt:
+                    raw = _selection_only(raw)
             except LLMError as exc:
                 logger.warning("local clip selection refill skipped: %s", exc)
             else:
