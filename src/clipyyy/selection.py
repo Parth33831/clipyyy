@@ -194,7 +194,6 @@ def _windows(sentences: list[dict]) -> list[dict]:
     return windows
 
 
-
 def _selection_only(raw_clips: list[dict]) -> list[dict]:
     """Discard unsolicited posting metadata from compact local-model responses."""
     allowed = {"rank", "start_seconds", "end_seconds", "overall_score", "rationale"}
