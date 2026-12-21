@@ -604,3 +604,76 @@ def test_local_selection_refills_once_from_unselected_transcript():
     assert "0.0-20.0s" in llm.prompts[1][1]
     assert "Complete topic sentence number 0." not in llm.prompts[1][1]
 
+
+
+
+def test_snap_moves_clip_start_back_to_include_lowercase_sentence_continuation():
+    sentences = [
+        {
+            "start": 23.24,
+            "end": 34.10,
+            "text": "The issue is that you get excited by one inspirational video but then two hours later you forget",
+        },
+        {"start": 34.10, "end": 34.96, "text": "that you watched it."},
+        {
+            "start": 35.34,
+            "end": 38.86,
+            "text": "Motivation is not gonna allow you to put one step in front of the other.",
+        },
+        {
+            "start": 39.06,
+            "end": 48.52,
+            "text": "The only thing that allows you to do that is discipline even if your mind is not",
+        },
+        {"start": 48.52, "end": 51.02, "text": "there, right? So you do the discipline first."},
+        {"start": 51.36, "end": 60.24, "text": "Through the crap, one week in, two weeks in, you see results."},
+    ]
+
+    start, end = snap(34.10, 60.24, sentences, 20.0, 60.0)
+
+    assert start == 23.24
+    assert end == 60.24
+
+
+def test_snap_does_not_move_start_back_after_a_complete_previous_sentence():
+    sentences = [
+        {"start": 20.0, "end": 30.0, "text": "The previous thought is complete."},
+        {"start": 30.0, "end": 31.0, "text": "and this is a separate stylistic sentence."},
+        {"start": 31.2, "end": 52.0, "text": "The rest of this clip explains the point in full."},
+    ]
+
+    start, _ = snap(30.0, 52.0, sentences, 15.0, 30.0)
+
+    assert start == 30.0
+
+
+def test_validate_repairs_clip_that_begins_mid_sentence_continuation():
+    transcript = {
+        "sentences": [
+            {
+                "start": 23.24,
+                "end": 34.10,
+                "text": "The issue is that you get excited by one inspirational video but then two hours later you forget",
+            },
+            {"start": 34.10, "end": 34.96, "text": "that you watched it."},
+            {
+                "start": 35.34,
+                "end": 38.86,
+                "text": "Motivation is not gonna allow you to put one step in front of the other.",
+            },
+            {
+                "start": 39.06,
+                "end": 48.52,
+                "text": "The only thing that allows you to do that is discipline even if your mind is not",
+            },
+            {"start": 48.52, "end": 51.02, "text": "there, right? So you do the discipline first."},
+            {"start": 51.36, "end": 60.24, "text": "Through the crap, one week in, two weeks in, you see results."},
+        ]
+    }
+    options = {**OPTIONS, "min_seconds": 20, "max_seconds": 60, "clip_count": 3}
+
+    clips = validate_clips([raw(34.10, 60.24)], transcript, options)
+
+    assert len(clips) == 1
+    assert clips[0]["start_seconds"] == 23.24
+    assert clips[0]["transcript"].startswith("The issue is that you get excited")
