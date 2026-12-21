@@ -612,7 +612,10 @@ def test_snap_moves_clip_start_back_to_include_lowercase_sentence_continuation()
         {
             "start": 23.24,
             "end": 34.10,
-            "text": "The issue is that you get excited by one inspirational video but then two hours later you forget",
+            "text": (
+                "The issue is that you get excited by one inspirational video "
+                "but then two hours later you forget"
+            ),
         },
         {"start": 34.10, "end": 34.96, "text": "that you watched it."},
         {
@@ -626,7 +629,11 @@ def test_snap_moves_clip_start_back_to_include_lowercase_sentence_continuation()
             "text": "The only thing that allows you to do that is discipline even if your mind is not",
         },
         {"start": 48.52, "end": 51.02, "text": "there, right? So you do the discipline first."},
-        {"start": 51.36, "end": 60.24, "text": "Through the crap, one week in, two weeks in, you see results."},
+        {
+            "start": 51.36,
+            "end": 60.24,
+            "text": "Through the crap, one week in, two weeks in, you see results.",
+        },
     ]
 
     start, end = snap(34.10, 60.24, sentences, 20.0, 60.0)
@@ -653,7 +660,10 @@ def test_validate_repairs_clip_that_begins_mid_sentence_continuation():
             {
                 "start": 23.24,
                 "end": 34.10,
-                "text": "The issue is that you get excited by one inspirational video but then two hours later you forget",
+                "text": (
+                    "The issue is that you get excited by one inspirational video "
+                    "but then two hours later you forget"
+                ),
             },
             {"start": 34.10, "end": 34.96, "text": "that you watched it."},
             {
@@ -667,7 +677,11 @@ def test_validate_repairs_clip_that_begins_mid_sentence_continuation():
                 "text": "The only thing that allows you to do that is discipline even if your mind is not",
             },
             {"start": 48.52, "end": 51.02, "text": "there, right? So you do the discipline first."},
-            {"start": 51.36, "end": 60.24, "text": "Through the crap, one week in, two weeks in, you see results."},
+            {
+                "start": 51.36,
+                "end": 60.24,
+                "text": "Through the crap, one week in, two weeks in, you see results.",
+            },
         ]
     }
     options = {**OPTIONS, "min_seconds": 20, "max_seconds": 60, "clip_count": 3}
