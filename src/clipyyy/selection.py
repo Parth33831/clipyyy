@@ -619,7 +619,13 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
         previous_is_unfinished = not previous_text.endswith((".", "!", "?", "…"))
         starts_as_continuation = bool(current_text and current_text[0].islower())
         pause = float(current["start"]) - float(previous["end"])
-        if starts_as_continuation and previous_is_unfinished and 0 <= pause <= 1.25:
+        previous_word_count = len(re.findall(r"\w+", previous_text, flags=re.UNICODE))
+        if (
+            starts_as_continuation
+            and previous_is_unfinished
+            and previous_word_count >= 8
+            and 0 <= pause <= 1.25
+        ):
             start = float(previous["start"])
     requested_end = end
     # If the model's endpoint lands inside a sentence, prefer that sentence's
