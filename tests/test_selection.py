@@ -558,6 +558,91 @@ def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
     assert "sentence" in result["clips"][0]["caption"]
 
 
+
+def test_local_selection_discards_unsolicited_model_posting_copy():
+    transcript = {
+        "language": "en",
+        "sentences": [
+            {
+                "start": 0.0,
+                "end": 10.0,
+                "text": "The first complete thought explains why progress creates motivation.",
+            },
+            {
+                "start": 10.0,
+                "end": 20.0,
+                "text": "Consistent action makes the next step easier.",
+            },
+        ],
+    }
+    llm = LocalFakeLLM(
+        [
+            {
+                "clips": [
+                    {
+                        "rank": 1,
+                        "start_seconds": 0,
+                        "end_seconds": 20,
+                        "overall_score": 8.0,
+                        "title": "Unrelated model-generated title",
+                        "post_title": "Unrelated post title",
+                        "caption": "The opening phrase. That you watched it.",
+                    }
+                ]
+            }
+        ]
+    )
+
+    result = select_clips(
+        llm,
+        {"title": "Talk", "duration_seconds": 20},
+        transcript,
+        {**OPTIONS, "clip_count": 1},
+    )
+
+    clip = result["clips"][0]
+    assert clip["caption"] == (
+        "The first complete thought explains why progress creates motivation. "
+        "Consistent action makes the next step easier."
+    )
+    assert "Unrelated" not in clip["title"]
+    assert clip["post_title"] == clip["title"]
+
+
+def test_local_refill_requests_a_shortlist_when_only_one_clip_is_missing():
+    transcript = {
+        "language": "en",
+        "sentences": [
+            {
+                "start": float(i * 10),
+                "end": float((i + 1) * 10),
+                "text": f"Complete topic sentence number {i}.",
+            }
+            for i in range(6)
+        ],
+    }
+    llm = LocalFakeLLM(
+        [
+            {
+                "clips": [
+                    {"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0},
+                    {"rank": 2, "start_seconds": 30, "end_seconds": 50, "overall_score": 7.5},
+                ]
+            },
+            {"clips": []},
+        ]
+    )
+
+    select_clips(
+        llm,
+        {"title": "Talk", "duration_seconds": 60},
+        transcript,
+        OPTIONS,
+    )
+
+    assert llm.calls == 2
+    assert "Return up to 2 distinct non-overlapping clips" in llm.prompts[1][0]
+
 def test_local_campaign_selection_keeps_campaign_requirements(transcript):
     llm = LocalFakeLLM([{"clips": [raw(0, 20)]}])
     options = {
