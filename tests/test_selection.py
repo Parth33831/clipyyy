@@ -185,9 +185,7 @@ def test_validate_removes_dangling_caption_fragment():
             {"start": 8.0, "end": 20.0, "text": "I need to feel motivated to eat healthy."},
         ]
     }
-    candidate = raw(
-        0, 20, caption="Here's the point. I need to feel motivated to eat healthy. The"
-    )
+    candidate = raw(0, 20, caption="Here's the point. I need to feel motivated to eat healthy. The")
 
     result = validate_clips([candidate], transcript, OPTIONS)
 
@@ -589,17 +587,21 @@ def test_local_selection_refills_once_from_unselected_transcript():
     llm = LocalFakeLLM(
         [
             {"clips": [{"rank": 1, "start_seconds": 0, "end_seconds": 20, "overall_score": 8.0}]},
-            {"clips": [{"rank": 1, "start_seconds": 40, "end_seconds": 60, "overall_score": 7.5}]},
+            {
+                "clips": [
+                    {"rank": 1, "start_seconds": 40, "end_seconds": 60, "overall_score": 7.5},
+                    {"rank": 2, "start_seconds": 60, "end_seconds": 80, "overall_score": 7.0},
+                ]
+            },
         ]
     )
 
-    result = select_clips(
-        llm, {"title": "Talk", "duration_seconds": 80}, transcript, OPTIONS
-    )
+    result = select_clips(llm, {"title": "Talk", "duration_seconds": 80}, transcript, OPTIONS)
 
     assert llm.calls == 2
-    assert len(result["clips"]) == 2
-    assert {clip["start_seconds"] for clip in result["clips"]} == {0.0, 40.0}
+    assert len(result["clips"]) == 3
+    assert {clip["start_seconds"] for clip in result["clips"]} == {0.0, 40.0, 60.0}
+    assert "Return up to 2 distinct non-overlapping clips" in llm.prompts[1][0]
     assert "Find additional moments only" in llm.prompts[1][1]
     assert "0.0-20.0s" in llm.prompts[1][1]
     assert "Complete topic sentence number 0." not in llm.prompts[1][1]
