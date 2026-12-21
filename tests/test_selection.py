@@ -558,7 +558,6 @@ def test_local_selection_uses_compact_schema_and_transcript_copy(transcript):
     assert "sentence" in result["clips"][0]["caption"]
 
 
-
 def test_local_selection_discards_unsolicited_model_posting_copy():
     transcript = {
         "language": "en",
@@ -642,6 +641,7 @@ def test_local_refill_requests_a_shortlist_when_only_one_clip_is_missing():
 
     assert llm.calls == 2
     assert "Return up to 2 distinct non-overlapping clips" in llm.prompts[1][0]
+
 
 def test_local_campaign_selection_keeps_campaign_requirements(transcript):
     llm = LocalFakeLLM([{"clips": [raw(0, 20)]}])
