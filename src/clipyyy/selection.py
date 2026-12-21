@@ -616,7 +616,7 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
         current = sentences[start_index]
         previous_text = str(previous.get("text", "")).rstrip()
         current_text = str(current.get("text", "")).lstrip()
-        previous_is_unfinished = not bool(re.search(r"[.!?…][\\\"'’”)]*$", previous_text))
+        previous_is_unfinished = not previous_text.endswith((".", "!", "?", "…"))
         starts_as_continuation = bool(current_text and current_text[0].islower())
         pause = float(current["start"]) - float(previous["end"])
         if starts_as_continuation and previous_is_unfinished and 0 <= pause <= 1.25:
