@@ -607,6 +607,20 @@ def snap(start: float, end: float, sentences: list[dict], min_s: float, max_s: f
     if not sentences:
         return start, min(max(end, start + min_s), start + max_s)
     start = min(sentences, key=lambda s: abs(s["start"] - start))["start"]
+    # Whisper sometimes splits a sentence across a pause. If a proposed clip starts
+    # with a lowercase continuation and the preceding segment has no sentence-ending
+    # punctuation, include that preceding segment so the clip does not open mid-thought.
+    start_index = min(range(len(sentences)), key=lambda i: abs(float(sentences[i]["start"]) - start))
+    if start_index > 0:
+        previous = sentences[start_index - 1]
+        current = sentences[start_index]
+        previous_text = str(previous.get("text", "")).rstrip()
+        current_text = str(current.get("text", "")).lstrip()
+        previous_is_unfinished = not bool(re.search(r"[.!?…][\\\"'’”)]*$", previous_text))
+        starts_as_continuation = bool(current_text and current_text[0].islower())
+        pause = float(current["start"]) - float(previous["end"])
+        if starts_as_continuation and previous_is_unfinished and 0 <= pause <= 1.25:
+            start = float(previous["start"])
     requested_end = end
     # If the model's endpoint lands inside a sentence, prefer that sentence's
     # actual end. Choosing the nearest boundary can snap backwards to the
